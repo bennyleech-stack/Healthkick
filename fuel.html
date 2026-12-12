@@ -261,6 +261,17 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
   opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 .hidden{display:none!important}
+/* ---------- set menus ---------- */
+.setcard{border:1px solid var(--line);border-left:4px solid var(--chilli);border-radius:var(--r);background:var(--card);padding:12px;margin-bottom:14px}
+.setcard h3{margin:0 0 2px;font-size:15px;font-weight:750}
+.setcard .btn{flex:1;flex-direction:column;gap:1px;height:auto;min-height:var(--tap);padding:8px 10px;line-height:1.2}
+.setcard .btn small{font-size:11.5px;font-weight:600;opacity:.85}
+.shop li .box{flex:0 0 22px;width:22px;height:22px;border:2px solid var(--ink3);border-radius:6px;display:grid;place-items:center;font-size:13px;color:#fff}
+.shop li.done .box{background:var(--olive);border-color:var(--olive)}
+.shop.set li{cursor:pointer}
+.shop.set li .q{min-width:88px}
+.setprep{margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.5}
+.setprep li{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -303,6 +314,14 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
       <button role="tab" id="segShop" aria-selected="false">Shopping list</button>
     </div>
     <div id="planPane">
+      <div class="setcard">
+        <h3>Set menus</h3>
+        <p class="hint" style="margin:0 0 10px">Six family dinners plus five leftover lunches each for Ben and Amy, with a tickable shopping list.</p>
+        <div class="searchrow" style="margin:0">
+          <button class="btn solid" id="setW1">Week 1<small>Bolognese week</small></button>
+          <button class="btn solid" id="setW2">Week 2<small>Mexican week</small></button>
+        </div>
+      </div>
       <div class="searchrow">
         <button class="btn solid" id="genWeek" style="flex:1">Fill the week</button>
         <button class="btn" id="clearWeek">Clear</button>
@@ -417,6 +436,22 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
   <div class="sheetbody" id="svSheetBody"></div>
   <div class="sheetfoot">
     <button class="btn solid" id="svDone" style="width:100%">Done</button>
+  </div>
+</div>
+
+<!-- ================= SET MENU SHEET ================= -->
+<div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-label="Set menu">
+  <div class="sheethead">
+    <h2 id="setTitle">Set menu</h2>
+    <button class="iconbtn" data-close="setSheet" aria-label="Close">✕</button>
+  </div>
+  <div class="sheetbody">
+    <div class="seg" role="tablist">
+      <button role="tab" id="setTabPlan" aria-selected="true">Plan</button>
+      <button role="tab" id="setTabShop" aria-selected="false">Shopping</button>
+      <button role="tab" id="setTabPrep" aria-selected="false">Prep</button>
+    </div>
+    <div id="setBody"></div>
   </div>
 </div>
 
@@ -1657,6 +1692,176 @@ document.querySelectorAll('.tabs button').forEach(b=>{
     scrollTo(0,0);
   };
 });
+/* =======================================================================
+   Set menus — the family's fixed two-week rotation (Ben, Amy, two kids).
+   Self-contained: these meals come from cookbooks, not the library above,
+   so they never enter S.plan or the published fuelPlan. Macros are the
+   adult plates (Ben / Amy), not the family serve. Ticks live in S.setTicks.
+   ======================================================================= */
+const SM_MEALS = {
+  bol:      {n:'Spag bol', d:'Beef, carrot, celery and zucchini tomato sauce on spaghetti', ben:[640,56], amy:[450,39], plate:'Adults: 1.75× sauce (Amy 1.25×), half the pasta'},
+  boats:    {n:'Bolognese potato boats', d:'Leftover bolognese on jacket potatoes with cheese and salad', ben:[605,55], amy:[420,37], plate:'Adults: 1.75× sauce (Amy 1.25×), ½ potato, side salad'},
+  butter:   {n:'Butter chicken', d:'Slow cooker breast, paste, tomato and cauliflower, yoghurt stirred through', ben:[575,69], amy:[395,45], plate:'Adults: 1.25× curry (Amy 0.8×), ¼ cup rice plus cauli rice'},
+  korean:   {n:'Korean BBQ chicken', d:'Gochujang-glazed breast under the grill, with broccoli and rice', ben:[480,63], amy:[345,43], plate:'Adults: an extra piece of chicken, broccoli, ¼ cup rice'},
+  salmon:   {n:'Teriyaki salmon poke bowls', d:'Air-fried glazed salmon with rice, carrot, cucumber, avocado and edamame', ben:[630,52], amy:[440,34], plate:'Ben 180 g salmon, Amy 130 g; ¼ cup rice, go light on avocado'},
+  hokkien:  {n:'Supreme soy Hokkien noodles', d:'Tender beef, cabbage and sprouts in Charlie sauce and dark soy', ben:[600,63], amy:[400,41], plate:'Adults: more beef, half the noodles, extra cabbage'},
+  ragu:     {n:'Chicken ragu', d:'Shredded breast in a red wine, bacon and tomato sauce on pappardelle', ben:[610,63], amy:[430,43], plate:'Adults: extra chicken, a small serve of pasta'},
+  teri:     {n:'Teriyaki beef bowls', d:'Sweet-soy 5-star mince with hidden carrot and zucchini, over rice', ben:[575,55], amy:[405,38], plate:'Adults: 1.4× beef, ¼ cup rice, steamed greens'},
+  tacos:    {n:'Mexican beef tacos', d:'Slow-braised chipotle and orange beef in tortillas with salad', ben:[585,62], amy:[410,43], plate:'Adults: a bowl instead of tacos — 1.4× beef (Amy 1×), yoghurt, salsa'},
+  mexpot:   {n:'Mexican loaded potatoes', d:'Leftover beef on jacket potatoes with beans, corn and yoghurt', ben:[625,62], amy:[445,45], plate:'Ben 1.25× beef, Amy 1×; ½ potato each, 0% yoghurt'},
+  friedrice:{n:'Magic baked chicken fried rice', d:'Rice, bacon, veg and marinated breast, baked in one tray', ben:[545,65], amy:[370,44], plate:'Adults: take chicken off the top before tossing, then a small scoop of rice'},
+  cowmash:  {n:'Texas cowboy chicken, mash and corn', d:'Chilli-lime breast with mash, corn and a cos salad', ben:[600,63], amy:[430,44], plate:'Ben 250 g chicken, Amy 170 g; half the mash, ½ corn cob, big salad'},
+  cowsalad: {n:'Cowboy chicken salad', d:'Cold cowboy chicken, beans, corn, tomato and yoghurt chipotle dressing', ben:[560,71], amy:[395,48], plate:'Dressing in a separate pot; no avocado'},
+  pasta:    {n:'One-pot chicken tomato pasta', d:'Garlicky tomato penne with breast and cheddar, all in one pot', ben:[540,67], amy:[355,43], plate:'Adults: scoop for chicken, half the pasta, spinach stirred in'}
+};
+
+const SET_MENUS = {
+  w1: {
+    title: 'Week 1 · Bolognese week',
+    days: [['Sun','bol',null],['Mon','butter','bol'],['Tue','korean','butter'],['Wed','boats','korean'],
+           ['Thu','salmon','butter'],['Fri','hokkien','salmon'],['Sat',null,null]],
+    prep: [
+      ['Sun','Cook all 1.5 kg of bolognese sauce: it covers tonight, Monday’s lunches and Wednesday’s boats. Start the butter chicken in the slow cooker on LOW for 6 hours, stir the yoghurt through off the heat, and fridge it for Monday.'],
+      ['Mon','Tonight, slice 1.2 kg of breast in half horizontally and marinate it for Tuesday’s Korean chicken.'],
+      ['Wed','Potato boats: microwave the potatoes for 8 minutes, then air fry at 200°C for 15 minutes.'],
+      ['Thu','Air fry the salmon and pack two poke bowls for Friday’s lunches, with the dressing kept separate.'],
+      ['Fri','Tenderise the beef with bicarb for 20 minutes. Shake up a jar of Charlie sauce first: it keeps 6+ weeks and next week can use it too.']
+    ],
+    cook: [
+      ['5-star beef mince','1.5 kg','Sun dinner, Mon lunches, Wed boats'],
+      ['Chicken breast (butter chicken)','1.5 kg (1.5× recipe)','Mon dinner, Tue and Thu lunches'],
+      ['Chicken breast (Korean)','1.2 kg','Tue dinner, Wed lunches'],
+      ['Salmon','~850 g','Thu dinner, Fri lunches'],
+      ['Beef rump','600 g (2× recipe)','Fri dinner']
+    ],
+    shop: [
+      ['Meat & seafood', [['1.5 kg','5-star beef mince'],['2.7 kg','Chicken breast (1.5 kg butter chicken, 1.2 kg Korean)'],['~850 g','Salmon fillets (frozen is cheaper)'],['600 g','Beef rump steak']]],
+      ['Fruit & vegetables', [['4','Brown onions'],['4','Carrots (2 bolognese, 2 poke)'],['2 stalks','Celery'],['1','Zucchini (grate into the bolognese)'],['4 large','Potatoes (boats)'],['3 heads','Broccoli'],['2','Lebanese cucumbers'],['2','Avocados'],['¼','Green cabbage (~300 g)'],['160 g','Bean sprouts'],['2 bunches','Green onions'],['2 bulbs','Garlic'],['1 knob','Ginger'],['1','Salad mix or cos lettuce']]],
+      ['Dairy, eggs & chilled', [['1 kg','Greek yoghurt (0% if you can)'],['1 small bag','Light grated cheese'],['if out','Parmesan'],['500 g','Fresh hokkien noodles']]],
+      ['Freezer', [['500 g','Frozen cauliflower (into the butter chicken)'],['2 bags','Frozen cauliflower rice'],['500 g','Frozen edamame']]],
+      ['Pantry', [['2 jars','Butter chicken paste or simmer sauce'],['4 tins','Diced tomatoes'],['2 × 700 g','Passata'],['500 g','Spaghetti'],['2 kg','Rice (if low)'],['1 tub','Gochujang'],['1 bottle','Oyster sauce'],['1 bottle','Chinese cooking wine'],['1 bottle','Dark soy sauce'],['if out','Mirin and cooking sake'],['if out','Sesame seeds']]],
+      ['Check you have', [['¾ cup','Light soy sauce'],['','Sesame oil'],['','Cornflour'],['','Brown and white sugar'],['','White pepper'],['','Bicarb soda'],['','Canola oil spray'],['','Your bolognese spices'],['10','Lunch containers']]]
+    ]
+  },
+  w2: {
+    title: 'Week 2 · Mexican week',
+    days: [['Sun','ragu',null],['Mon','teri','ragu'],['Tue','tacos','teri'],['Wed','friedrice','mexpot'],
+           ['Thu','cowmash','friedrice'],['Fri','pasta','cowsalad'],['Sat',null,null]],
+    prep: [
+      ['Sun','Chicken ragu with 1.2 kg breast in place of the bone-in thighs. Skip the skin steps, and check it at 45 minutes in the oven because breast shreds sooner.'],
+      ['Mon','Teriyaki beef with 1 kg of mince: double the sauce and the veg.'],
+      ['Tue','Morning: Mexican beef in the slow cooker on LOW for 10 hours. Tonight, microwave 2 potatoes for Wednesday’s lunches, and chill the leftover beef so you can lift the fat off.'],
+      ['Wed','Fried rice in the oven (45 minutes, hands off), with double the frozen veg. Tonight, marinate 1.2 kg of breast in a double batch of cowboy marinade.'],
+      ['Thu','Pan-fry the cowboy chicken. Set aside about 420 g for Friday’s salad lunches, with the dressing in separate pots.'],
+      ['Fri','One-pot pasta with 800 g breast. There are no lunches to pack.']
+    ],
+    cook: [
+      ['Chicken breast (ragu)','1.2 kg','Sun dinner, Mon lunches'],
+      ['5-star beef mince','1 kg','Mon dinner, Tue lunches'],
+      ['Beef chuck','1.5 kg (as written)','Tue dinner, Wed lunches, freeze the rest'],
+      ['Chicken breast (fried rice)','1.1 kg (2 trays if crowded)','Wed dinner, Thu lunches'],
+      ['Chicken breast (cowboy)','1.2 kg (2× marinade)','Thu dinner, Fri salad lunches'],
+      ['Chicken breast (pasta)','800 g','Fri dinner']
+    ],
+    shop: [
+      ['Meat & seafood', [['4.3 kg','Chicken breast (1.2 ragu, 1.1 fried rice, 1.2 cowboy, 0.8 pasta)'],['1 kg','5-star beef mince'],['1.5 kg','Beef chuck steak'],['225 g','Bacon (lardons and chopped)']]],
+      ['Fruit & vegetables', [['5','Brown onions'],['3','Carrots'],['1 stalk','Celery'],['2','Zucchini'],['2 bulbs','Garlic'],['1.5 kg','Potatoes (mash plus 2 for lunches)'],['4','Corn cobs'],['5','Limes'],['2','Oranges (or 185 ml juice)'],['3','Cos lettuce'],['200 g','Cherry tomatoes'],['2','Tomatoes (tacos)'],['1','Red onion'],['1 bunch','Coriander'],['2 bunches','Green onions'],['1 pack','Fresh thyme'],['2 heads','Broccoli'],['120 g','Baby spinach']]],
+      ['Dairy, eggs & chilled', [['1 kg','Greek yoghurt (0% if you can)'],['150 g','Parmesan'],['250 g','Grated tasty cheese'],['if out','Unsalted butter'],['if low','Milk (for the mash)'],['2','Eggs']]],
+      ['Bakery', [['8','Small flour tortillas']]],
+      ['Freezer', [['540 g','Frozen mixed veg (peas, carrot, corn)']]],
+      ['Pantry', [['500 g','Pappardelle'],['500 g','Penne'],['if low','Long-grain rice'],['750 ml','Pinot noir'],['1.25 L','Low-salt beef stock'],['1.4 L','Low-salt chicken stock'],['1 tube','Tomato paste'],['700 g','Passata'],['2 tins','Crushed tomatoes'],['1 small tin','Chipotle in adobo'],['1 jar','Chipotle powder'],['1 tin','Black beans'],['1 tin','Corn kernels']]],
+      ['Check you have', [['','Light soy, mirin, cooking sake, Chinese cooking wine'],['','Sesame oil, oyster sauce'],['','White sugar, plain flour'],['','Allspice, ground coriander, cumin'],['','Paprika, smoked paprika, oregano'],['','Onion and garlic powder'],['','White and black pepper, cooking salt'],['','Olive oil, canola spray, bay leaves'],['10','Lunch containers']]]
+    ]
+  }
+};
+
+let SET_W = 'w1', SET_TAB = 'plan';
+function setTicks(){ if(!S.setTicks||typeof S.setTicks!=='object') S.setTicks={}; return S.setTicks[SET_W] = S.setTicks[SET_W] || []; }
+function smLine(m){ return `Ben ${m.ben[0]} cal, ${m.ben[1]}g · Amy ${m.amy[0]} cal, ${m.amy[1]}g`; }
+
+const SM_FROM = {mexpot:'tacos', cowsalad:'cowmash'};   /* lunches made from a different dinner */
+function lunchSource(w, idx, lun){
+  const src = SM_FROM[lun] || lun;
+  for(let j=idx-1;j>=0;j--) if(w.days[j][1]===src) return w.days[j][0];
+  return null;
+}
+function drawSetPlan(w){
+  const html = w.days.map(([day,din,lun],idx)=>{
+    if(!din && !lun) return `<div class="dayblock"><div class="dayhead"><h3>${day}</h3><span class="tot">Night off</span></div></div>`;
+    const tb = (din?SM_MEALS[din].ben:[0,0]).map((v,i)=>v+(lun?SM_MEALS[lun].ben[i]:0));
+    const ta = (din?SM_MEALS[din].amy:[0,0]).map((v,i)=>v+(lun?SM_MEALS[lun].amy[i]:0));
+    const slot = (kind,id,lo)=>{
+      const m = SM_MEALS[id], from = lo ? lunchSource(w, idx, id) : null;
+      return `<div class="slot ${lo?'lo':''}"><span class="kind">${kind}</span>
+        <div class="nm">${lo?'<span class="lotag">again</span>':''}${esc(m.n)}
+          <em>${esc(lo ? (from ? 'From '+from+' night’s cook' : 'Leftovers') : m.d)}</em>
+          <em>${esc(smLine(m))}</em>
+          ${lo?'':`<em>${esc(m.plate)}</em>`}</div></div>`;
+    };
+    return `<div class="dayblock">
+      <div class="dayhead"><h3>${day}</h3>
+        <span class="tot num">Ben <b>${tb[0]}</b> cal <b>${tb[1]}g</b> · Amy <b>${ta[0]}</b> <b>${ta[1]}g</b></span></div>
+      ${lun?slot('LUNCH',lun,true):''}${din?slot('DINNER',din,false):''}
+    </div>`;
+  }).join('');
+  return `<p class="shopnote">Kids eat the recipe as written. The numbers are the adult plates. Day totals cover lunch plus dinner, which leaves Ben about 640 cal and 76 g of protein for breakfast and snacks.</p>${html}`;
+}
+function drawSetShop(w){
+  const t = setTicks();
+  let left = 0;
+  const html = w.shop.map(([aisle,items],ai)=>`<h4>${esc(aisle)}</h4><ul>${items.map(([q,nm],ii)=>{
+    const k = ai+':'+ii, done = t.includes(k); if(!done) left++;
+    return `<li class="${done?'done':''}" data-stick="${k}" role="checkbox" aria-checked="${done}" tabindex="0">
+      <span class="box" aria-hidden="true">${done?'✓':''}</span><span class="q num">${esc(q)}</span><span class="nm">${esc(nm)}</span></li>`;
+  }).join('')}</ul>`).join('');
+  return `<p class="shopnote"><b>${left}</b> left to get. Tap an item to tick it off.</p>
+    <div class="shop set">${html}</div>
+    <div class="searchrow" style="margin:14px 0 24px">
+      <button class="btn" id="setCopy" style="flex:1">Copy what’s left</button>
+      <button class="btn" id="setReset" style="flex:1">Untick all</button>
+    </div>`;
+}
+function drawSetPrep(w){
+  return `<h4 style="margin:0 0 8px;font-size:12px;color:var(--chilli)">THROUGH THE WEEK</h4>
+    <ul class="setprep">${w.prep.map(([d,t])=>`<li><b>${d}:</b> ${esc(t)}</li>`).join('')}</ul>
+    <h4 style="margin:0 0 8px;font-size:12px;color:var(--chilli)">HOW MUCH TO COOK</h4>
+    <ul class="setprep">${w.cook.map(([a,q,c])=>`<li><b>${esc(a)}: ${esc(q)}</b>. Covers ${esc(c)}.</li>`).join('')}</ul>
+    <p class="hint" style="margin-bottom:24px">Swap breast in wherever a recipe says thigh. Pull it off as soon as it’s cooked through, or it dries out.</p>`;
+}
+function drawSet(){
+  const w = SET_MENUS[SET_W];
+  setTitle.textContent = w.title;
+  [['plan',setTabPlan],['shop',setTabShop],['prep',setTabPrep]].forEach(([k,b])=>b.setAttribute('aria-selected', k===SET_TAB));
+  setBody.innerHTML = SET_TAB==='plan' ? drawSetPlan(w) : SET_TAB==='shop' ? drawSetShop(w) : drawSetPrep(w);
+}
+function openSet(id){ SET_W = id; SET_TAB = 'plan'; drawSet(); openSheet('setSheet'); }
+function setShopText(){
+  const w = SET_MENUS[SET_W], t = setTicks();
+  return w.title+' — shopping list\n\n'+w.shop.map(([aisle,items],ai)=>{
+    const rows = items.filter((_,ii)=>!t.includes(ai+':'+ii)).map(([q,nm])=>'☐ '+(q?q+'  ':'')+nm);
+    return rows.length ? aisle.toUpperCase()+'\n'+rows.join('\n') : '';
+  }).filter(Boolean).join('\n\n');
+}
+function toggleSetTick(k){
+  const t = setTicks(), i = t.indexOf(k);
+  i<0 ? t.push(k) : t.splice(i,1);
+  SAVE(); drawSet();
+}
+setW1.onclick = ()=>openSet('w1');
+setW2.onclick = ()=>openSet('w2');
+setTabPlan.onclick = ()=>{ SET_TAB='plan'; drawSet(); };
+setTabShop.onclick = ()=>{ SET_TAB='shop'; drawSet(); };
+setTabPrep.onclick = ()=>{ SET_TAB='prep'; drawSet(); };
+setBody.addEventListener('click', e=>{
+  if(e.target.id==='setCopy') return copy(setShopText(),'Shopping list copied');
+  if(e.target.id==='setReset'){ S.setTicks[SET_W]=[]; SAVE(); drawSet(); return; }
+  const li = e.target.closest('[data-stick]'); if(li) toggleSetTick(li.dataset.stick);
+});
+setBody.addEventListener('keydown', e=>{
+  const li = e.target.closest('[data-stick]');
+  if(li && (e.key===' '||e.key==='Enter')){ e.preventDefault(); toggleSetTick(li.dataset.stick); }
+});
+
 renderList(); drawSaved(); drawWeek();
 
 </script>
