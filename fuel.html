@@ -439,6 +439,15 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
   </div>
 </div>
 
+<!-- ================= RECIPE SHEET ================= -->
+<div class="sheet" id="smRecipeSheet" role="dialog" aria-modal="true" aria-label="Recipe">
+  <div class="sheethead">
+    <h2 id="smRecipeTitle">Recipe</h2>
+    <button class="iconbtn" data-close="smRecipeSheet" aria-label="Close">✕</button>
+  </div>
+  <div class="sheetbody" id="smRecipeBody"></div>
+</div>
+
 <!-- ================= SET MENU SHEET ================= -->
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-label="Set menu">
   <div class="sheethead">
@@ -1779,6 +1788,7 @@ let SET_W = 'w1', SET_TAB = 'plan';
 function setTicks(){ if(!S.setTicks||typeof S.setTicks!=='object') S.setTicks={}; return S.setTicks[SET_W] = S.setTicks[SET_W] || []; }
 function smLine(m){ return `Ben ${m.ben[0]} cal, ${m.ben[1]}g · Amy ${m.amy[0]} cal, ${m.amy[1]}g`; }
 
+const SM_RECIPE_OF = {butter:'butter-chicken', korean:'korean-chicken'};
 const SM_FROM = {mexpot:'tacos', cowsalad:'cowmash'};   /* lunches made from a different dinner */
 function lunchSource(w, idx, lun){
   const src = SM_FROM[lun] || lun;
@@ -1796,7 +1806,8 @@ function drawSetPlan(w){
         <div class="nm">${lo?'<span class="lotag">again</span>':''}${esc(m.n)}
           <em>${esc(lo ? (from ? 'From '+from+' night’s cook' : 'Leftovers') : m.d)}</em>
           <em>${esc(smLine(m))}</em>
-          ${lo?'':`<em>${esc(m.plate)}</em>`}</div></div>`;
+          ${lo?'':`<em>${esc(m.plate)}</em>`}
+          ${!lo && SM_RECIPE_OF[id] ? `<em><a href="#recipe=${SM_RECIPE_OF[id]}" data-recipe="${SM_RECIPE_OF[id]}">View recipe</a></em>` : ''}</div></div>`;
     };
     return `<div class="dayblock">
       <div class="dayhead"><h3>${day}</h3>
@@ -1863,6 +1874,52 @@ setBody.addEventListener('keydown', e=>{
 });
 
 renderList(); drawSaved(); drawWeek();
+/* =======================================================================
+   Shareable recipes — open directly with fuel.html#recipe=<id>.
+   ======================================================================= */
+const SM_RECIPES = {
+  'butter-chicken': {
+    title: 'Slow cooker butter chicken',
+    sub: '1.5× batch: dinner for 4, plus 4 adult lunches',
+    ing: [['1.5 kg','chicken breast, cut into bite-size pieces'],['1½','brown onions, diced'],['1½ jars','butter chicken paste (283 g jars)'],['2 tins','diced tomatoes (400 g)'],['500 g','frozen cauliflower'],['375 g','light Greek yoghurt'],['to serve','rice, plus cauliflower rice for the adults']],
+    steps: [
+      ['Load the slow cooker','Put the chicken, onion, paste and tomatoes in the slow cooker and stir until the chicken is coated. Tip the frozen cauliflower on top.'],
+      ['Cook','Lid on. Cook on LOW for about 6 hours, or HIGH for about 3, until the chicken is cooked through and tender. Breast dries out if you leave it much longer.'],
+      ['Stir in the yoghurt','Switch the slow cooker off and let it stop bubbling for a few minutes, then stir the yoghurt through. Adding it off the heat stops it splitting.'],
+      ['Cool and portion','Don’t leave it on keep-warm. Spread it into shallow containers so it cools quickly, then refrigerate. Pack the lunches before serving dinner.']
+    ],
+    notes: ['Adult plates: Ben 1.25× curry, Amy about 0.8×, each with ¼ cup rice plus cauliflower rice.','Quicker option: simmer it in a covered pot on the stove for about 25 minutes, then stir the yoghurt in off the heat.','Keeps 4 days in the fridge.']
+  },
+  'korean-chicken': {
+    title: 'Korean BBQ chicken',
+    sub: 'Marinate the night before. Dinner for 4, plus 2 adult lunches',
+    ing: [['1.2 kg','chicken breast'],['3½ tbsp','gochujang'],['2½ tbsp','brown sugar'],['1¼ tbsp','light soy sauce'],['1¼ tbsp','mirin'],['1¼ tbsp','finely grated garlic'],['1¼ tsp','finely grated ginger'],['1¼ tbsp','sesame oil'],['½ tsp','white pepper'],['','canola oil spray'],['2 heads','broccoli, cut into florets'],['2','green onions, sliced'],['to serve','rice']],
+    steps: [
+      ['Slice the breast','Cut each breast in half horizontally into thin fillets about 1.5 cm thick, so they grill fast without drying out.'],
+      ['Marinate','Mix the gochujang, sugar, soy, mirin, garlic, ginger, sesame oil and pepper in a large bowl. Toss the chicken through it, cover, and refrigerate for at least 3 hours, or ideally overnight (no more than about 24 hours). Keep the bowl with any leftover marinade.'],
+      ['Set up the grill','Heat the oven grill to high with a shelf about 20 cm below it. Line a tray with foil (not baking paper, which burns), put a wire rack on top and spray it with oil.'],
+      ['Grill','Lay the chicken on the rack smooth side down and grill for 4 minutes, until lightly browned. Turn it, dab on half the leftover marinade, spray with oil, and grill for 2 minutes. Dab on the rest, spray again, and grill for 5–6 minutes, until caramelised and cooked through (75°C in the middle).'],
+      ['Serve','Steam the broccoli while the chicken grills. Rest the chicken for 5 minutes, spoon the tray juices over it, and scatter with green onion. Serve with rice and broccoli.']
+    ],
+    notes: ['Adult plates: an extra piece of chicken, plenty of broccoli and ¼ cup of rice.','The sugar burns fast, so watch the last few minutes under the grill.','Keeps 3 days in the fridge.']
+  }
+};
+function openRecipe(id){
+  const r = SM_RECIPES[id]; if(!r) return;
+  smRecipeTitle.textContent = r.title;
+  smRecipeBody.innerHTML = `<p class="hint" style="margin:0 0 12px">${esc(r.sub)}</p>
+    <h4 style="margin:0 0 8px;font-size:12px;color:var(--chilli)">INGREDIENTS</h4>
+    <div class="shop set"><ul>${r.ing.map(([q,n])=>`<li><span class="q num">${esc(q)}</span><span class="nm">${esc(n)}</span></li>`).join('')}</ul></div>
+    <h4 style="margin:14px 0 8px;font-size:12px;color:var(--chilli)">METHOD</h4>
+    <ol class="setprep">${r.steps.map(([t,d])=>`<li><b>${esc(t)}:</b> ${esc(d)}</li>`).join('')}</ol>
+    <h4 style="margin:0 0 8px;font-size:12px;color:var(--chilli)">NOTES</h4>
+    <ul class="setprep" style="margin-bottom:24px">${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
+  openSheet('smRecipeSheet');
+}
+function recipeFromHash(){ const m = location.hash.match(/^#recipe=([\w-]+)/); if(m) openRecipe(m[1]); }
+window.addEventListener('hashchange', recipeFromHash);
+setBody.addEventListener('click', e=>{ const a = e.target.closest('[data-recipe]'); if(a){ e.preventDefault(); openRecipe(a.dataset.recipe); } });
+recipeFromHash();
 
 </script>
 <script src="hk-nav.js"></script>
