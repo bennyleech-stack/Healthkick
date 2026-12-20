@@ -68,8 +68,24 @@
   }
 
   // ---------- holds and the line ----------
+  // An open hold (Away mode switched on) runs from its start up to today.
+  function holdTo(h){ return h.open ? (h.to && h.to>today() ? h.to : today()) : h.to; }
   function inHold(plan, d){
-    return (plan.holds||[]).some(function(h){ return h.from && h.to && d>=h.from && d<=h.to; });
+    return (plan.holds||[]).some(function(h){ var to=holdTo(h); return h.from && to && d>=h.from && d<=to; });
+  }
+  function awayHold(plan){ return (plan.holds||[]).filter(function(h){ return h.open; })[0] || null; }
+  function isAway(plan){ plan=plan||getPlan(); return !!(plan && awayHold(plan)); }
+  // Away from home: maintenance calories, training floor paused, logging optional.
+  // Stored as an open hold week so the line spreads the loss over the days at home.
+  function setAway(on){
+    var s=loadState(), plan=getPlan(s); if(!plan) return false;
+    var h=awayHold(plan), d=today();
+    if(on && !h) plan.holds.push({from:d, to:null, label:'Away', open:true});
+    if(!on && h){
+      if(h.from>=d) plan.holds.splice(plan.holds.indexOf(h),1);   // switched off the same day: drop it
+      else { h.to=addDays(d,-1); h.open=false; }
+    }
+    s.plan=plan; applyTargets(s); return saveState(s);
   }
   function activeDays(plan, a, b){            // days in [a,b) that aren't hold days
     if(b<=a) return 0;
@@ -227,6 +243,7 @@
   // ---------- days, training, season ----------
   function dayType(plan, d){
     d=d||today(); var dow=parse(d).getDay(), se=plan.season||{};
+    if(d===today() && isAway(plan)) return {type:'away', label:'Away from home'};
     if(se.mode==='in' && (se.gameDays||[]).indexOf(dow)>-1) return {type:'game', label:'Game day'};
     if(se.mode==='in' && (se.noTrainDays||[]).indexOf(dow)>-1) return {type:'off', label:se.noTrainLabel||'No training'};
     if((plan.training.days||[]).indexOf(dow)>-1) return {type:'train', label:'Training day'};
@@ -328,8 +345,8 @@
     }
     var d=today(), dt=dayType(plan,d), hold=inHold(plan,d);
     var gap=lastActivityGap(s);
-    var head = (gap!=null && gap>=3) ? 'Welcome back. Here\u2019s today.' : DOW_LONG[parse(d).getDay()]+' \u00b7 '+(hold?'Hold week':dt.label);
-    if(gap!=null && gap>=3) head += ' '+(hold?'Hold week':dt.label)+'.';
+    var head = (gap!=null && gap>=3) ? 'Welcome back. Here\u2019s today.' : DOW_LONG[parse(d).getDay()]+' \u00b7 '+(hold && dt.type!=='away'?'Hold week':dt.label);
+    if(gap!=null && gap>=3) head += ' '+(hold && dt.type!=='away'?'Hold week':dt.label)+'.';
     // training
     var rot=rotationState(), sw=legsSwap(plan,d,rot.next);
     var fb=floorBonus(), done=sessionsThisWeek(s);
@@ -338,11 +355,14 @@
     if(dt.type==='game') { trainV='Game today'; trainSub='No gym. '+trainSub; }
     else if(sw) trainSub = 'Game '+(sw.game.inDays===1?'tomorrow':'in '+sw.game.inDays+' days')+', so '+esc(sw.instead)+' instead. '+trainSub;
     var trainBtn = dt.type==='game' ? '' : '<a class="hkt-b'+(dt.type==='train'||dt.type==='makeup'?'':' g')+'" href="blueprint.html">Train</a>';
+    var away = dt.type==='away';
+    if(away){ trainV='Floor paused'; trainSub='If there\u2019s a gym, '+esc(rot.next)+' is next. If not, 20 minutes of push-ups, split squats and a walk is plenty. Sessions still count.'; trainBtn='<a class="hkt-b g" href="blueprint.html">Train</a>'; }
     // food
     var t=targets(plan,s,d), e=eatenOn(s,d);
     var kLeft=t.kcal!=null?Math.round(t.kcal-e.kcal):null, pLeft=t.protein!=null?Math.round(t.protein-e.protein):null;
     var foodV = kLeft==null ? 'Targets need your details' : (kLeft>=0? kLeft+' kcal left':Math.abs(kLeft)+' kcal over');
     var foodS = pLeft==null ? '<a href="plan.html" style="color:var(--hk-accent)">Add age, height and sex</a>' : (pLeft>0? pLeft+' g protein to go':'Protein done')+' \u00b7 target '+t.kcal+' kcal / '+t.protein+' g'+(hold?' (maintenance)':'');
+    if(away && t.kcal){ foodV='About '+t.kcal+' kcal'; foodS='Maintenance while away. Logging optional: a protein at each meal and go easy on drinks.'; }
     // weight
     var st=status(plan,s), weigh=parse(d).getDay()===plan.weighDay, wk=weekAverage(s,d);
     var weightV = st.state==='none' ? 'No weigh-ins yet' : st.trend.toFixed(1)+' kg trend';
@@ -353,7 +373,10 @@
       +'<div class="hkt-row"><div><div class="hkt-k">Food</div><div class="hkt-v hkt-num">'+foodV+'</div><div class="hkt-s">'+foodS+'</div></div><a class="hkt-b g" href="aifood.html">Log</a></div>'
       +'<div class="hkt-row"><div style="min-width:0"><div class="hkt-k">Weight</div><div class="hkt-v hkt-num">'+weightV+'</div><div class="hkt-s">'+weightS+'</div></div>'
       +'<a href="progress.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">'+sparkline(plan,s,90,30)+'<span class="hkt-b g">'+(weigh?'Weigh':'View')+'</span></a></div>'
+      +'<div class="hkt-row" style="padding-bottom:0"><div class="hkt-s">'+(away?'Away since '+fmtDate(awayHold(plan).from)+'. The line picks up again when you\u2019re back.':'Away from home? Training and food ease off until you\u2019re back.')+'</div>'
+      +'<button class="hkt-b g" id="hktAway" type="button">'+(away?'I\u2019m back':'I\u2019m away')+'</button></div>'
       +'</div>';
+    var ab=el.querySelector('#hktAway'); if(ab) ab.onclick=function(){ setAway(!away); location.reload(); };
   }
 
   // Keep ft6.goals in step with the plan on every page load.
@@ -363,7 +386,7 @@
     today:today, addDays:addDays, daysBetween:daysBetween, mondayOf:mondayOf, mondayOnOrAfter:mondayOnOrAfter, fmtDate:fmtDate, parse:parse,
     DOW:DOW, DOW_LONG:DOW_LONG, ROTATION:ROTATION,
     loadState:loadState, saveState:saveState, defaults:defaults, getPlan:getPlan, savePlan:savePlan, merge:merge,
-    inHold:inHold, ratePerWeek:ratePerWeek, targetOn:targetOn, linePoints:linePoints, checkpoints:checkpoints,
+    inHold:inHold, holdTo:holdTo, isAway:isAway, setAway:setAway, awayHold:awayHold, ratePerWeek:ratePerWeek, targetOn:targetOn, linePoints:linePoints, checkpoints:checkpoints,
     dailyWeights:dailyWeights, trend:trend, latestTrend:latestTrend, trendAt:trendAt, weekAverage:weekAverage,
     mifflin:mifflin, tdee:tdee, targets:targets, impliedRate:impliedRate, applyTargets:applyTargets, adaptive:adaptive,
     status:status, recalcPreview:recalcPreview,

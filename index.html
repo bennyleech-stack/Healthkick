@@ -4771,7 +4771,7 @@ function exportAIReport(){
     if(lt) lines.push('- Current trend weight: '+lt.trend.toFixed(1)+'kg. '+st.text);
     if(tg.kcal) lines.push('- Daily targets: '+tg.kcal+' kcal, '+tg.protein+'g protein.');
     lines.push('- Training floor: '+P.training.floor+' sessions/week (bonus '+P.training.bonus+'). Season: '+(P.season.mode==='in'?'in season':'off-season')+'.');
-    if((P.holds||[]).length) lines.push('- Hold weeks (maintenance): '+P.holds.map(h=>h.from+' to '+h.to+(h.label?' ('+h.label+')':'')).join('; ')+'.');
+    if((P.holds||[]).length) lines.push('- Hold weeks (maintenance): '+P.holds.map(h=>h.from+' to '+(h.open?'now':h.to)+(h.label?' ('+h.label+')':'')).join('; ')+'.');
   })();
   lines.push('- Food logging is incomplete. Treat days with no meal data as unknown, not as zero or as bad days.');
   lines.push('');
@@ -5524,7 +5524,7 @@ function renderLogModeHome(){
 // ═══════════════════════════════════════════════
 // WEEKLY SESSION FLOOR  (same rules as Blueprint)
 // ═══════════════════════════════════════════════
-const WEEK_FLOOR=3, WEEK_BONUS=4;
+const _HKFB=window.HKPlan?HKPlan.floorBonus():{floor:3,bonus:4};const WEEK_FLOOR=_HKFB.floor,WEEK_BONUS=_HKFB.bonus;
 const PPL_ORDER=['Push A','Pull A','Legs A','Push B','Pull B','Legs B'];
 function weekBoundsHub(){
   const n=new Date();
@@ -5557,7 +5557,8 @@ function renderFloorHome(){
     dots+=`<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;margin-right:6px;font-size:12px;font-weight:800;border:2px ${bonus?'dashed':'solid'} ${on?'var(--accent)':'var(--border2)'};background:${on?'var(--accent)':'transparent'};color:${on?'#0a0f07':'var(--text3)'}">${on?'✓':(bonus?'+':i)}</span>`;
   }
   let msg;
-  if(done>=WEEK_BONUS)msg="Bonus session done. Anything extra is recovery.";
+  if(window.HKPlan&&HKPlan.isAway())msg="Away from home: floor paused."+(done?" Sessions this week still count.":"");
+  else if(done>=WEEK_BONUS)msg="Bonus session done. Anything extra is recovery.";
   else if(done>=WEEK_FLOOR)msg="Floor hit. A 4th session is a bonus, not an obligation.";
   else{
     const need=WEEK_FLOOR-done;

@@ -1174,7 +1174,9 @@ function weekFloorHtml(){
     dots += `<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;margin-right:6px;font-size:12px;font-weight:800;border:2px ${bonus?'dashed':'solid'} ${on?'var(--accent)':'var(--border)'};background:${on?'var(--accent)':'transparent'};color:${on?'#0a0f07':'var(--text3)'}">${on?'✓':(bonus?'+':i)}</span>`;
   }
   let msg;
-  if(done >= WEEK_BONUS) msg = 'Bonus session done. Anything extra is recovery.';
+  const away = window.HKPlan && HKPlan.isAway();
+  if(away) msg = done ? `Away from home: floor paused. ${done} session${done===1?'':'s'} this week still count${done===1?'s':''}.` : 'Away from home: floor paused. Train if there\u2019s a gym; a walk or 20 minutes of bodyweight work is plenty otherwise.';
+  else if(done >= WEEK_BONUS) msg = 'Bonus session done. Anything extra is recovery.';
   else if(done >= WEEK_FLOOR) msg = 'Floor hit. A 4th session is a bonus, not an obligation.';
   else {
     const need = WEEK_FLOOR - done;

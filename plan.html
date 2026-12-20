@@ -129,6 +129,8 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     <div class="hk-field" style="margin-top:12px"><label for="hl">Label</label><input id="hl" type="text" placeholder="e.g. Holiday"></div>
     <div class="row"><button class="hk-btn hk-secondary" id="addHold" type="button">Add hold week</button></div>
     <p class="hint">Holidays and trips. The target for those days is maintenance, and the line is spread over the remaining days so the goal date stays put.</p>
+    <div class="row"><button class="hk-btn hk-secondary" id="awayBtn" type="button"></button></div>
+    <p class="hint">For unplanned trips, switch Away on from the Today screen or here. Calories go to maintenance, the training floor pauses and logging is optional until you switch it off.</p>
   </div>
 
   <div class="sec">Weekly check-in</div>
@@ -202,7 +204,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
 
   function drawHolds(){
     var h=P.holds.slice().sort(function(a,b){return a.from.localeCompare(b.from);});
-    $('holds').innerHTML=h.length?h.map(function(x){var i=P.holds.indexOf(x);return '<div class="hold"><span>'+(x.label?x.label.replace(/</g,'&lt;')+' · ':'')+H.fmtDate(x.from)+' – '+H.fmtDate(x.to,{day:'numeric',month:'short',year:'numeric'})+'</span><button class="x" data-i="'+i+'" aria-label="Remove">×</button></div>';}).join(''):'<p class="hint" style="margin:0">None yet.</p>';
+    $('holds').innerHTML=h.length?h.map(function(x){var i=P.holds.indexOf(x);return '<div class="hold"><span>'+(x.label?x.label.replace(/</g,'&lt;')+' · ':'')+H.fmtDate(x.from)+' – '+(x.open?'now':H.fmtDate(x.to,{day:'numeric',month:'short',year:'numeric'}))+'</span><button class="x" data-i="'+i+'" aria-label="Remove">×</button></div>';}).join(''):'<p class="hint" style="margin:0">None yet.</p>';
   }
   $('holds').onclick=function(e){var b=e.target.closest('.x');if(b){P.holds.splice(+b.dataset.i,1);drawHolds();update();}};
   $('addHold').onclick=function(){
@@ -211,6 +213,15 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     P.holds.push({from:f,to:t,label:$('hl').value.trim()}); $('hf').value=$('ht2').value=$('hl').value=''; drawHolds(); update();
   };
   drawHolds();
+  function drawAway(){ var on=P.holds.some(function(h){return h.open;}); $('awayBtn').textContent=on?'I\u2019m back home':'I\u2019m away now'; }
+  $('awayBtn').onclick=function(){
+    var h=P.holds.filter(function(x){return x.open;})[0], d=H.today();
+    if(!h) P.holds.push({from:d,to:null,label:'Away',open:true});
+    else if(h.from>=d) P.holds.splice(P.holds.indexOf(h),1);
+    else { h.to=H.addDays(d,-1); h.open=false; }
+    drawHolds(); drawAway(); update(); toast('Saved when you tap Save plan');
+  };
+  drawAway();
   $('newBlock').onclick=function(){$('bs').value=H.mondayOnOrAfter(H.addDays(H.today(),1));toast('Block starts '+H.fmtDate($('bs').value));};
 
   // ---- read form into P ----
