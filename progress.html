@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B0C0F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>Progress · Health Kick</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hk-design.css">
+<script src="hk-plan.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;background:var(--hk-bg);color:var(--hk-text);font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0;max-width:430px;margin:0 auto;display:flex;flex-direction:column}
+#scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:22px 16px 24px}
+.hk-field{min-width:0}.hk-field input,.hk-field select,.hk-field textarea{width:100%;min-width:0;-webkit-appearance:none;appearance:none}
+.grid2,.grid3{align-items:end}
+#scroll::-webkit-scrollbar{display:none}
+.eyebrow{font-size:9px;color:var(--hk-text-3);letter-spacing:2px;text-transform:uppercase;font-weight:700;margin-bottom:5px}
+h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.05}
+.sec{font-size:10px;color:var(--hk-text-3);text-transform:uppercase;letter-spacing:1.4px;font-weight:700;margin:22px 2px 8px}
+.big{font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:500;letter-spacing:-1px}
+.big small{font-size:14px;color:var(--hk-text-3);margin-left:4px}
+.sub{font-size:13px;color:var(--hk-text-2);margin-top:4px;line-height:1.5}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+.kv div{background:var(--hk-surface-2);border-radius:var(--hk-r-sm);padding:10px 6px;text-align:center}
+.kv b{display:block;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:500}
+.kv span{font-size:9px;color:var(--hk-text-3);text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+.chart{margin:4px -4px 0}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--hk-text-3);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px;background:var(--hk-accent)}
+.legend i.d{background:none;border-top:2px dashed var(--hk-text-3)}
+.logrow{display:flex;gap:8px;align-items:flex-end}
+.logrow .hk-field{flex:1}
+.cp{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--hk-border);font-size:13px}
+.cp:first-child{border-top:0}
+.cp .m{font-family:'JetBrains Mono',monospace}
+.ok{color:var(--hk-accent)}
+.ent{display:flex;justify-content:space-between;align-items:center;font-size:13px;border-top:1px solid var(--hk-border)}
+.ent:first-child{border-top:0}
+.x{background:none;border:0;color:var(--hk-text-3);font-size:18px;min-width:44px;min-height:44px;cursor:pointer}
+.note{font-size:12.5px;color:var(--hk-text-2);line-height:1.55}
+.row{display:flex;gap:10px;margin-top:12px}
+.row .hk-btn{flex:1}
+.callout{border-color:rgba(255,176,32,.35)}
+.empty{font-size:13px;color:var(--hk-text-3);line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="scroll">
+  <div class="eyebrow">Health Kick</div>
+  <h1>Progress</h1>
+  <div id="main"></div>
+  <div class="hk-nav-spacer"></div>
+</div>
+</div>
+<div class="hk-toast" id="toast"></div>
+<script>
+(function(){
+  var H=HKPlan, $=function(id){return document.getElementById(id);};
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('hk-show');setTimeout(function(){t.classList.remove('hk-show');},2200);}
+  function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function f1(x){return (+x).toFixed(1);}
+
+  function chart(P,s){
+    var W=360,Hh=190,L=34,R=8,T=10,B=22;
+    var series=H.trend(s), line=H.linePoints(P);
+    var from=P.startDate, to=P.goalDate;
+    if(series.length && series[0].date<from) from=series[0].date;
+    var tdy=H.today(); if(tdy>to) to=tdy;
+    var span=Math.max(1,H.daysBetween(from,to));
+    var vals=line.map(function(p){return p.kg;}).concat(series.filter(function(p){return p.date>=from;}).map(function(p){return p.kg;}));
+    var lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals); lo=Math.floor(lo-0.5); hi=Math.ceil(hi+0.5);
+    function X(d){return L+(H.daysBetween(from,d)/span)*(W-L-R);}
+    function Y(v){return T+(hi-v)/(hi-lo)*(Hh-T-B);}
+    var g='';
+    // hold weeks
+    (P.holds||[]).forEach(function(h){ var ht=H.holdTo(h); if(ht<from||h.from>to) return; var a=X(h.from<from?from:h.from), b=X(ht>to?to:ht); g+='<rect x="'+a.toFixed(1)+'" y="'+T+'" width="'+Math.max(2,b-a).toFixed(1)+'" height="'+(Hh-T-B)+'" fill="var(--hk-surface-2)"/>'; });
+    // grid
+    var step=Math.max(1,Math.round((hi-lo)/4));
+    for(var v=Math.ceil(lo);v<=hi;v+=step){ var y=Y(v).toFixed(1); g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--hk-border)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(+y+3)+'" text-anchor="end" font-size="9" fill="var(--hk-text-3)" font-family="JetBrains Mono,monospace">'+v+'</text>'; }
+    // month ticks
+    var d=new Date(from+'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth()+1);
+    var n=0; while(n<24){ var ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; if(ds>to) break; if(n%2===0) g+='<text x="'+X(ds).toFixed(1)+'" y="'+(Hh-6)+'" text-anchor="middle" font-size="9" fill="var(--hk-text-3)">'+d.toLocaleDateString('en-AU',{month:'short'})+'</text>'; d.setMonth(d.getMonth()+1); n++; }
+    // planned line
+    g+='<path d="'+line.map(function(p,i){return (i?'L':'M')+X(p.date).toFixed(1)+','+Y(p.kg).toFixed(1);}).join(' ')+'" fill="none" stroke="var(--hk-text-3)" stroke-width="1.5" stroke-dasharray="4 4"/>';
+    // checkpoints
+    H.checkpoints(P).forEach(function(c){ g+='<circle cx="'+X(c.date).toFixed(1)+'" cy="'+Y(c.kg).toFixed(1)+'" r="3" fill="var(--hk-bg)" stroke="var(--hk-text-3)" stroke-width="1.5"/>'; });
+    // entries + trend
+    series.forEach(function(p){ if(p.date>=from) g+='<circle cx="'+X(p.date).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="1.8" fill="var(--hk-text-3)"/>'; });
+    var tr=series.filter(function(p){return p.date>=from;});
+    if(tr.length>1) g+='<path d="'+tr.map(function(p,i){return (i?'L':'M')+X(p.date).toFixed(1)+','+Y(p.trend).toFixed(1);}).join(' ')+'" fill="none" stroke="var(--hk-accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+    // today
+    g+='<line x1="'+X(tdy).toFixed(1)+'" x2="'+X(tdy).toFixed(1)+'" y1="'+T+'" y2="'+(Hh-B)+'" stroke="var(--hk-border-2)" stroke-width="1"/>';
+    return '<svg class="chart" viewBox="0 0 '+W+' '+Hh+'" width="100%" role="img" aria-label="Weight trend against the planned line">'+g+'</svg>';
+  }
+
+  function render(){
+    var s=H.loadState(), P=H.getPlan(s), el=$('main');
+    if(!P||!P.setupDone){ el.innerHTML='<div class="sec">Plan</div><div class="hk-card"><p class="empty">No plan yet. Set a start weight, goal and date to see the line.</p><div class="row"><a class="hk-btn hk-primary" href="plan.html" style="text-decoration:none">Set up plan</a></div></div>'+logCard(); bindLog(); return; }
+    var st=H.status(P,s), wk=H.weekAverage(s), wkPrev=H.weekAverage(s,H.addDays(H.today(),-7));
+    var left=st.trend!=null? st.trend-P.goalWeight : null;
+    var weeksLeft=Math.max(0,Math.round(H.daysBetween(H.today(),P.goalDate)/7));
+    var h='';
+    // status
+    h+='<div class="sec">Where you are</div><div class="hk-card">';
+    if(st.state==='none') h+='<p class="empty">No weigh-ins yet. Log one below.</p>';
+    else{
+      h+='<div class="big">'+f1(st.trend)+'<small>kg trend</small></div><div class="sub">'+esc(st.text)+' Line says '+f1(st.target)+' kg for '+H.fmtDate(st.date)+'.'+(st.staleDays>=10?' Last weigh-in was '+st.staleDays+' days ago.':'')+'</div>';
+      h+='<div class="kv"><div><b>'+(wk!=null?f1(wk):'—')+'</b><span>7-day avg</span></div><div><b>'+(wk!=null&&wkPrev!=null?(wk-wkPrev>0?'+':'')+f1(wk-wkPrev):'—')+'</b><span>vs last wk</span></div><div><b>'+(left!=null?f1(Math.max(0,left)):'—')+'</b><span>kg to go</span></div></div>';
+    }
+    h+=chart(P,s)+'<div class="legend"><span><i></i>Trend</span><span><i class="d"></i>Plan</span>'+(P.holds.length?'<span>Shaded: hold weeks and away</span>':'')+'</div></div>';
+
+    // drift
+    if(st.drift){
+      var rc=H.recalcPreview(P,s);
+      h+='<div class="hk-card callout" style="margin-top:12px"><p class="note"><b style="color:var(--hk-text)">The line has moved away from you.</b> You\u2019ve been more than 1 kg behind for two weeks. Restart it from today\u2019s trend and keep the goal date: '+rc.perWeek.toFixed(2)+' kg a week'+(rc.pctBw>1?', which is steep. Moving the goal date in Plan is the other option.':'.')+'</p><div class="row"><button class="hk-btn hk-secondary" id="recalc" type="button">Restart line from today</button></div></div>';
+    }
+
+    h+=logCard();
+
+    // weekly review
+    var b=H.mondayOf(H.today()), sessions=H.sessionsThisWeek(s), fb=H.floorBonus();
+    var pDays=[], d=b; while(d<=H.today()){ var e=H.eatenOn(s,d); if(e.n) pDays.push(e.protein); d=H.addDays(d,1); }
+    var pAvg=pDays.length?Math.round(pDays.reduce(function(a,x){return a+x;},0)/pDays.length):null;
+    var rev=(P.reviews||[]).filter(function(r){return r.weekOf===b;})[0];
+    var last=(P.reviews||[]).filter(function(r){return r.weekOf<b && r.note;}).sort(function(a,c){return c.weekOf.localeCompare(a.weekOf);})[0];
+    var isDay=new Date().getDay()===P.weighDay;
+    h+='<div class="sec">Weekly review'+(isDay?' · today':'')+'</div><div class="hk-card">';
+    h+='<div class="kv" style="margin-top:0"><div><b>'+(wk!=null?f1(wk):'—')+'</b><span>avg kg</span></div><div><b>'+sessions+' / '+fb.floor+'</b><span>sessions</span></div><div><b>'+(pAvg!=null?pAvg+'g':'—')+'</b><span>protein*</span></div></div>';
+    h+='<p class="note" style="margin-top:10px">*Average across the '+pDays.length+' day'+(pDays.length===1?'':'s')+' you logged food this week. Days you didn\u2019t log aren\u2019t counted either way.</p>';
+    if(last) h+='<p class="note" style="margin-top:10px">Last week you said: <i>'+esc(last.note)+'</i></p>';
+    h+='<div class="hk-field" style="margin-top:12px"><label for="rvNote">One thing to change next week</label><textarea id="rvNote" placeholder="Keep it to one">'+esc(rev?rev.note:'')+'</textarea></div>';
+    h+='<div class="row"><button class="hk-btn hk-secondary" id="rvSave" type="button">Save review</button></div></div>';
+
+    // adaptive
+    var ad=H.adaptive(P,s);
+    h+='<div class="sec">Calories check</div><div class="hk-card">';
+    if(!ad) h+='<p class="note">Needs about two weeks of weigh-ins and 10 logged food days in the last four weeks. Then the app compares what you ate with how your trend moved and estimates what you really burn.</p>';
+    else{
+      h+='<p class="note">Over the last '+ad.span+' days you averaged <b>'+ad.avgIntake+' kcal</b> on '+ad.loggedDays+' logged days, and your trend moved '+(ad.kgPerWeek>=0?'down ':'up ')+Math.abs(ad.kgPerWeek).toFixed(2)+' kg a week. That puts maintenance at about <b>'+ad.tdee+' kcal</b>.</p>';
+      if(ad.differs) h+='<p class="note" style="margin-top:8px">To follow the line, aim for <b>'+ad.suggest+' kcal</b> (now '+(ad.current||'—')+'). Estimates from partial logging run high if unlogged days were bigger days.</p><div class="row"><button class="hk-btn hk-secondary" id="adApply" type="button">Use '+ad.suggest+' kcal</button></div>';
+      else h+='<p class="note" style="margin-top:8px">Your current target already fits. No change needed.</p>';
+    }
+    h+='</div>';
+
+    // checkpoints
+    var trendSeries=H.trend(s);
+    h+='<div class="sec">Checkpoints</div><div class="hk-card">';
+    H.checkpoints(P).forEach(function(c,i){
+      var at=c.date<=H.today()?H.trendAt(trendSeries,c.date):null;
+      var res= at==null ? '' : (at<=c.kg+0.5?' <span class="ok">· '+f1(at)+'</span>':' · '+f1(at));
+      h+='<div class="cp"><span>'+(i===3?'Goal':'Q'+(i+1))+' · '+H.fmtDate(c.date,{day:'numeric',month:'short',year:'numeric'})+'</span><span class="m">'+f1(c.kg)+' kg'+res+'</span></div>';
+    });
+    h+='<p class="note" style="margin-top:8px">'+weeksLeft+' weeks to the goal date. <a href="plan.html" style="color:var(--hk-accent)">Edit plan</a></p></div>';
+
+    // entries
+    var ents=(s.bodyweight||[]).slice().sort(function(a,c){return (c.date||'').localeCompare(a.date||'');}).slice(0,12);
+    h+='<div class="sec">Recent weigh-ins</div><div class="hk-card" style="padding-top:4px;padding-bottom:4px">';
+    h+=ents.length?ents.map(function(e){return '<div class="ent"><span>'+H.fmtDate(e.date,{weekday:'short',day:'numeric',month:'short'})+'</span><span style="display:flex;align-items:center"><span class="m" style="font-family:JetBrains Mono,monospace">'+f1(e.weight)+'</span><button class="x" data-id="'+esc(e.id)+'" aria-label="Delete">×</button></span></div>';}).join(''):'<p class="empty" style="padding:12px 0">None yet.</p>';
+    h+='</div>';
+
+    el.innerHTML=h; bindLog();
+    if($('recalc')) $('recalc').onclick=function(){ var rc=H.recalcPreview(P,s); rc.plan.setupDone=true; H.savePlan(rc.plan); toast('Line restarted from today'); render(); };
+    $('rvSave').onclick=function(){
+      var note=$('rvNote').value.trim(); P.reviews=(P.reviews||[]).filter(function(r){return r.weekOf!==b;});
+      P.reviews.push({weekOf:b, avg:wk!=null?+wk.toFixed(1):null, sessions:sessions, protein:pAvg, note:note});
+      P.reviews=P.reviews.slice(-60); H.savePlan(P); toast('Review saved');
+    };
+    if($('adApply')) $('adApply').onclick=function(){ P.kcalOverride=ad.suggest; H.savePlan(P); toast('Calories set to '+ad.suggest); render(); };
+    el.querySelectorAll('.ent .x').forEach(function(btn){ btn.onclick=function(){ if(!confirm('Delete this weigh-in?')) return; var s2=H.loadState(); s2.bodyweight=(s2.bodyweight||[]).filter(function(e){return String(e.id)!==btn.dataset.id;}); H.saveState(s2); render(); }; });
+  }
+
+  function logCard(){
+    return '<div class="sec">Log weight</div><div class="hk-card"><div class="logrow"><div class="hk-field"><label for="lw">kg</label><input id="lw" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 80.4"></div><div class="hk-field"><label for="ld">Date</label><input id="ld" type="date" value="'+H.today()+'"></div></div><div class="row"><button class="hk-btn hk-primary" id="lwSave" type="button">Save</button></div><p class="note" style="margin-top:10px">Morning, after the toilet, before food. Copying the number from a smart scale works too. The trend line smooths out day-to-day water swings, so single readings matter less than you think.</p></div>';
+  }
+  function bindLog(){
+    $('lwSave').onclick=function(){
+      var w=parseFloat($('lw').value), d=$('ld').value||H.today();
+      if(!isFinite(w)||w<25||w>350){toast('Enter a weight in kg');return;}
+      var s=H.loadState(); s.bodyweight=s.bodyweight||[]; s.bodyweight.push({id:Date.now(),weight:+w.toFixed(1),date:d,notes:''});
+      H.applyTargets(s); H.saveState(s); toast('Saved'); render();
+    };
+  }
+  render();
+})();
+</script>
+<script src="hk-nav.js"></script>
+</body>
+</html>

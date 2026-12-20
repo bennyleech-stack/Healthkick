@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B0C0F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>Plan · Health Kick</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="hk-design.css">
+<script src="hk-plan.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;background:var(--hk-bg);color:var(--hk-text);font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0;max-width:430px;margin:0 auto;display:flex;flex-direction:column}
+#scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:22px 16px 24px}
+.hk-field{min-width:0}.hk-field input,.hk-field select,.hk-field textarea{width:100%;min-width:0;-webkit-appearance:none;appearance:none}
+.grid2,.grid3{align-items:end}
+#scroll::-webkit-scrollbar{display:none}
+.eyebrow{font-size:9px;color:var(--hk-text-3);letter-spacing:2px;text-transform:uppercase;font-weight:700;margin-bottom:5px}
+h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1.05}
+.lede{font-size:13px;color:var(--hk-text-2);line-height:1.5;margin:8px 0 4px}
+.sec{font-size:10px;color:var(--hk-text-3);text-transform:uppercase;letter-spacing:1.4px;font-weight:700;margin:22px 2px 8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.hk-card .hk-field+.hk-field,.hk-card .grid2+.hk-field,.hk-card .hk-field+.grid2,.hk-card .grid2+.grid2,.hk-card .grid3+.grid2,.hk-card .grid2+.grid3{margin-top:12px}
+.hk-card .grid3+.hk-field{margin-top:12px}
+.preview:empty{display:none}
+.hint{font-size:11.5px;color:var(--hk-text-3);line-height:1.5;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.hk-chip{min-width:44px;justify-content:center}
+.preview{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
+.pv{background:var(--hk-surface-2);border-radius:var(--hk-r-sm);padding:10px 4px;text-align:center}
+.pv b{display:block;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:500}
+.pv span{font-size:9px;color:var(--hk-text-3);text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+.note{font-size:12px;line-height:1.5;margin-top:10px;color:var(--hk-text-2)}
+.warn{color:var(--hk-warning)}
+.hold{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--hk-border);font-size:13px}
+.hold:first-child{border-top:0}
+.x{background:none;border:0;color:var(--hk-text-3);font-size:18px;min-width:44px;min-height:44px;cursor:pointer}
+.row{display:flex;gap:10px;margin-top:12px}
+.row .hk-btn{flex:1}
+.seg{display:flex;background:var(--hk-surface-2);border-radius:var(--hk-r-pill);padding:3px}
+.seg button{flex:1;border:0;background:none;color:var(--hk-text-2);font:700 12px 'Plus Jakarta Sans',sans-serif;padding:9px;border-radius:var(--hk-r-pill);cursor:pointer;min-height:38px}
+.seg button.on{background:var(--hk-surface);color:var(--hk-text)}
+.sticky{position:sticky;bottom:0;padding:12px 0 4px;background:linear-gradient(transparent,var(--hk-bg) 30%)}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="scroll">
+  <div class="eyebrow">Health Kick</div>
+  <h1 id="title">Your plan</h1>
+  <p class="lede" id="lede">One goal, one line to follow. Food and training targets come from this page.</p>
+
+  <div class="sec">Goal</div>
+  <div class="hk-card">
+    <div class="grid2">
+      <div class="hk-field"><label for="sw">Start weight (kg)</label><input id="sw" type="number" step="0.1" inputmode="decimal"></div>
+      <div class="hk-field"><label for="sd">Start date</label><input id="sd" type="date"></div>
+    </div>
+    <div class="grid2">
+      <div class="hk-field"><label for="gw">Goal weight (kg)</label><input id="gw" type="number" step="0.1" inputmode="decimal"></div>
+      <div class="hk-field"><label for="gd">Goal date</label><input id="gd" type="date"></div>
+    </div>
+    <p class="note" id="rateNote"></p>
+  </div>
+
+  <div class="sec">About you</div>
+  <div class="hk-card">
+    <div class="grid3">
+      <div class="hk-field"><label for="sex">Sex</label><select id="sex"><option value="">—</option><option value="m">Male</option><option value="f">Female</option></select></div>
+      <div class="hk-field"><label for="age">Age</label><input id="age" type="number" inputmode="numeric"></div>
+      <div class="hk-field"><label for="ht">Height (cm)</label><input id="ht" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="hk-field"><label for="act">Activity outside the gym</label>
+      <select id="act">
+        <option value="1.375">Mostly sitting (desk job, little walking)</option>
+        <option value="1.55">Some walking, on your feet part of the day</option>
+        <option value="1.725">Active job or lots of walking</option>
+      </select></div>
+    <p class="hint">Only used for a starting estimate. After four weeks of logging, the app compares what you ate with how your weight moved and suggests a better number.</p>
+  </div>
+
+  <div class="sec">Daily targets</div>
+  <div class="hk-card">
+    <div class="preview" id="preview"></div>
+    <p class="note" id="targetNote"></p>
+    <div class="grid2" style="margin-top:12px">
+      <div class="hk-field"><label for="kcalO">Calories (optional)</label><input id="kcalO" type="number" step="50" inputmode="numeric" placeholder="auto"></div>
+      <div class="hk-field"><label for="ppk">Protein g/kg goal</label><input id="ppk" type="number" step="0.1" inputmode="decimal"></div>
+    </div>
+    <p class="hint">Leave calories blank to follow the line. Set a number to use a fixed target.</p>
+  </div>
+
+  <div class="sec">Training</div>
+  <div class="hk-card">
+    <div class="hk-field"><label>Usual training days</label><div class="chips" id="tdays"></div></div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="hk-field"><label for="floor">Floor / wk</label><input id="floor" type="number" min="1" max="7" inputmode="numeric"></div>
+      <div class="hk-field"><label for="bonus">Bonus / wk</label><input id="bonus" type="number" min="1" max="7" inputmode="numeric"></div>
+      <div class="hk-field"><label for="mku">Make-up day</label><select id="mku"></select></div>
+    </div>
+    <p class="hint">The training app runs a rotation. It serves the next session whenever you train; these days only set reminders and the Today screen.</p>
+    <div class="hk-field" style="margin-top:12px"><label for="bs">Current training block started</label><input id="bs" type="date"></div>
+    <div class="row"><button class="hk-btn hk-secondary" id="newBlock" type="button">Start a new block next Monday</button></div>
+  </div>
+
+  <div class="sec">Sport season</div>
+  <div class="hk-card">
+    <div class="seg" id="season"><button type="button" data-v="off">Off-season</button><button type="button" data-v="in">In season</button></div>
+    <div id="inSeason">
+      <div class="hk-field" style="margin-top:12px"><label>Game days</label><div class="chips" id="gdays"></div></div>
+      <div class="hk-field" style="margin-top:12px"><label>No-training days</label><div class="chips" id="ndays"></div></div>
+      <div class="hk-field" style="margin-top:12px"><label for="nlab">Label for no-training days</label><input id="nlab" type="text" placeholder="e.g. Coaching"></div>
+      <p class="hint">In season, the training app won't serve Legs within two days of a game. It offers the next upper session instead.</p>
+    </div>
+  </div>
+
+  <div class="sec">Hold weeks</div>
+  <div class="hk-card">
+    <div id="holds"></div>
+    <div class="grid2" style="margin-top:8px">
+      <div class="hk-field"><label for="hf">From</label><input id="hf" type="date"></div>
+      <div class="hk-field"><label for="ht2">To</label><input id="ht2" type="date"></div>
+    </div>
+    <div class="hk-field" style="margin-top:12px"><label for="hl">Label</label><input id="hl" type="text" placeholder="e.g. Holiday"></div>
+    <div class="row"><button class="hk-btn hk-secondary" id="addHold" type="button">Add hold week</button></div>
+    <p class="hint">Holidays and trips. The target for those days is maintenance, and the line is spread over the remaining days so the goal date stays put.</p>
+    <div class="row"><button class="hk-btn hk-secondary" id="awayBtn" type="button"></button></div>
+    <p class="hint">For unplanned trips, switch Away on from the Today screen or here. Calories go to maintenance, the training floor pauses and logging is optional until you switch it off.</p>
+  </div>
+
+  <div class="sec">Weekly check-in</div>
+  <div class="hk-card">
+    <div class="hk-field"><label for="wday">Weigh-in and review day</label><select id="wday"></select></div>
+  </div>
+
+  <div class="sec">Household</div>
+  <div class="hk-card">
+    <div class="grid2">
+      <div class="hk-field"><label for="a1">Adult 1 name</label><input id="a1" type="text"></div>
+      <div class="hk-field"><label for="a2">Adult 2 name</label><input id="a2" type="text"></div>
+    </div>
+    <p class="hint">Used for the adult plates in Fuel's set menus.</p>
+  </div>
+
+  <div class="sec">Your data</div>
+  <div class="hk-card">
+    <p class="note" style="margin-top:0">Everything stays on this device. Export a backup before big changes.</p>
+    <div class="row"><button class="hk-btn hk-secondary" id="exp" type="button">Export backup</button><button class="hk-btn hk-secondary" id="imp" type="button">Import</button></div>
+    <input id="impFile" type="file" accept="application/json,.json" hidden>
+  </div>
+
+  <div class="sticky"><button class="hk-btn hk-primary" id="save" type="button" style="width:100%">Save plan</button></div>
+  <div class="hk-nav-spacer"></div>
+</div>
+</div>
+<div class="hk-toast" id="toast"></div>
+<script>
+(function(){
+  var H=HKPlan, $=function(id){return document.getElementById(id);};
+  var s=H.loadState(), existing=H.getPlan(s), P=existing||H.defaults();
+  var first=!existing||!existing.setupDone;
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('hk-show');setTimeout(function(){t.classList.remove('hk-show');},2200);}
+  function num(id){var v=parseFloat($(id).value);return isFinite(v)?v:null;}
+
+  // First run: seed from what's already logged, nothing assumed.
+  if(first){
+    $('title').textContent='Set up your plan';
+    $('lede').textContent='Four numbers to start: where you are, where you want to be, and by when. Everything else is optional and can change later.';
+    var lt=H.latestTrend(s); if(lt) P.startWeight=+lt.trend.toFixed(1);
+    if(s.goals && s.goals.bodyweight && (!lt || s.goals.bodyweight<lt.trend)) P.goalWeight=s.goals.bodyweight;
+    var bs=H.blockStart(); if(H.daysBetween(bs,H.today())>=23*7) bs=H.mondayOnOrAfter(H.addDays(H.today(),1));
+    P.training.blockStart=bs;
+  }
+
+  // ---- fill ----
+  $('sw').value=P.startWeight??''; $('sd').value=P.startDate; $('gw').value=P.goalWeight??''; $('gd').value=P.goalDate;
+  $('sex').value=P.sex||''; $('age').value=P.age??''; $('ht').value=P.height??''; $('act').value=String(P.activity||1.55);
+  $('kcalO').value=P.kcalOverride??''; $('ppk').value=P.proteinPerKg;
+  $('floor').value=P.training.floor; $('bonus').value=P.training.bonus;
+  $('bs').value=P.training.blockStart||H.blockStart();
+  $('nlab').value=P.season.noTrainLabel==='No training'?'':P.season.noTrainLabel;
+  $('a1').value=P.household.adult1; $('a2').value=P.household.adult2;
+  ['mku','wday'].forEach(function(id){
+    var sel=$(id); if(id==='mku') sel.innerHTML='<option value="-1">None</option>';
+    H.DOW_LONG.forEach(function(n,i){ sel.insertAdjacentHTML('beforeend','<option value="'+i+'">'+n+'</option>'); });
+  });
+  $('mku').value=P.training.makeUp==null?-1:P.training.makeUp; $('wday').value=P.weighDay;
+
+  function dayChips(el, arr){
+    var order=[1,2,3,4,5,6,0];
+    el.innerHTML=order.map(function(i){return '<button type="button" class="hk-chip'+(arr.indexOf(i)>-1?' hk-on':'')+'" data-d="'+i+'">'+H.DOW[i]+'</button>';}).join('');
+    el.onclick=function(e){var b=e.target.closest('button');if(!b)return;var d=+b.dataset.d,k=arr.indexOf(d);if(k>-1)arr.splice(k,1);else arr.push(d);b.classList.toggle('hk-on');update();};
+  }
+  dayChips($('tdays'),P.training.days); dayChips($('gdays'),P.season.gameDays); dayChips($('ndays'),P.season.noTrainDays);
+
+  function setSeason(v){P.season.mode=v;[].forEach.call($('season').children,function(b){b.classList.toggle('on',b.dataset.v===v);});$('inSeason').style.display=v==='in'?'block':'none';}
+  $('season').onclick=function(e){var b=e.target.closest('button');if(b){setSeason(b.dataset.v);update();}};
+  setSeason(P.season.mode);
+
+  function drawHolds(){
+    var h=P.holds.slice().sort(function(a,b){return a.from.localeCompare(b.from);});
+    $('holds').innerHTML=h.length?h.map(function(x){var i=P.holds.indexOf(x);return '<div class="hold"><span>'+(x.label?x.label.replace(/</g,'&lt;')+' · ':'')+H.fmtDate(x.from)+' – '+(x.open?'now':H.fmtDate(x.to,{day:'numeric',month:'short',year:'numeric'}))+'</span><button class="x" data-i="'+i+'" aria-label="Remove">×</button></div>';}).join(''):'<p class="hint" style="margin:0">None yet.</p>';
+  }
+  $('holds').onclick=function(e){var b=e.target.closest('.x');if(b){P.holds.splice(+b.dataset.i,1);drawHolds();update();}};
+  $('addHold').onclick=function(){
+    var f=$('hf').value,t=$('ht2').value; if(!f||!t){toast('Pick both dates');return;}
+    if(t<f){var z=f;f=t;t=z;}
+    P.holds.push({from:f,to:t,label:$('hl').value.trim()}); $('hf').value=$('ht2').value=$('hl').value=''; drawHolds(); update();
+  };
+  drawHolds();
+  function drawAway(){ var on=P.holds.some(function(h){return h.open;}); $('awayBtn').textContent=on?'I\u2019m back home':'I\u2019m away now'; }
+  $('awayBtn').onclick=function(){
+    var h=P.holds.filter(function(x){return x.open;})[0], d=H.today();
+    if(!h) P.holds.push({from:d,to:null,label:'Away',open:true});
+    else if(h.from>=d) P.holds.splice(P.holds.indexOf(h),1);
+    else { h.to=H.addDays(d,-1); h.open=false; }
+    drawHolds(); drawAway(); update(); toast('Saved when you tap Save plan');
+  };
+  drawAway();
+  $('newBlock').onclick=function(){$('bs').value=H.mondayOnOrAfter(H.addDays(H.today(),1));toast('Block starts '+H.fmtDate($('bs').value));};
+
+  // ---- read form into P ----
+  function read(){
+    P.startWeight=num('sw'); P.startDate=$('sd').value||H.today(); P.goalWeight=num('gw'); P.goalDate=$('gd').value;
+    P.sex=$('sex').value; P.age=num('age'); P.height=num('ht'); P.activity=parseFloat($('act').value);
+    P.kcalOverride=num('kcalO'); P.proteinPerKg=num('ppk')||2;
+    P.training.floor=num('floor')||3; P.training.bonus=Math.max(num('bonus')||4,P.training.floor);
+    var m=+$('mku').value; P.training.makeUp=m<0?null:m; P.training.blockStart=$('bs').value||null;
+    P.season.noTrainLabel=$('nlab').value.trim()||'No training';
+    P.weighDay=+$('wday').value;
+    P.household.adult1=$('a1').value.trim()||'Adult 1'; P.household.adult2=$('a2').value.trim()||'Adult 2';
+  }
+
+  // ---- live preview ----
+  function update(){
+    read();
+    var ok=P.startWeight&&P.goalWeight&&P.goalDate&&P.goalDate>P.startDate;
+    if(!ok){ $('rateNote').textContent='Enter start and goal weights and a goal date after the start.'; $('preview').innerHTML=''; $('targetNote').textContent=''; return; }
+    var rw=H.ratePerWeek(P), pct=rw/P.startWeight*100, weeks=Math.round(H.daysBetween(P.startDate,P.goalDate)/7);
+    var dir=rw>=0?'lose':'gain';
+    var txt=Math.abs(P.startWeight-P.goalWeight).toFixed(1)+' kg over '+weeks+' weeks: about '+Math.abs(rw).toFixed(2)+' kg a week to '+dir+(P.holds.length?', outside hold weeks':'')+'.';
+    if(pct>1) txt+=' <span class="warn">That\u2019s over 1% of bodyweight a week. Hard to hold and likely to cost muscle; consider a later date.</span>';
+    else if(rw>0 && pct<0.2) txt+=' Gentle pace. Easy to sustain.';
+    $('rateNote').innerHTML=txt;
+    var t=H.targets(P,s);
+    function pv(v,l){return '<div class="pv"><b>'+(v==null?'—':v)+'</b><span>'+l+'</span></div>';}
+    $('preview').innerHTML=pv(t.kcal,'kcal')+pv(t.protein!=null?t.protein+'g':null,'protein')+pv(t.carbs!=null?t.carbs+'g':null,'carbs')+pv(t.fat!=null?t.fat+'g':null,'fat');
+    var n='';
+    if(!t.tdee && !P.kcalOverride) n='Add sex, age and height for a calorie estimate, or set calories yourself.';
+    else if(t.tdee){
+      n='Estimated maintenance: about '+t.tdee+' kcal.';
+      if(P.kcalOverride){ var ir=H.impliedRate(P,s,P.kcalOverride); if(ir!=null) n+=' At '+P.kcalOverride+' kcal you\u2019d lose roughly '+ir.toFixed(2)+' kg a week'+(ir>rw*1.5?', faster than the line':'')+'.'; }
+    }
+    $('targetNote').textContent=n;
+  }
+  document.querySelectorAll('input,select').forEach(function(el){el.addEventListener('input',update);el.addEventListener('change',update);});
+  update();
+
+  // ---- save ----
+  $('save').onclick=function(){
+    read();
+    if(!P.startWeight||!P.goalWeight||!P.goalDate||P.goalDate<=P.startDate){toast('Start, goal and a later goal date are needed');return;}
+    if(first){ try{ var raw=localStorage.getItem('ft6'); if(raw) localStorage.setItem('hk_backup_pre_plan', raw); }catch(e){} }
+    P.setupDone=true;
+    if(!H.savePlan(P)){toast('Couldn\u2019t save. Storage may be full.');return;}
+    toast('Plan saved');
+    if(first) setTimeout(function(){location.href='index.html';},700);
+  };
+
+  // ---- export / import ----
+  $('exp').onclick=function(){
+    var blob=new Blob([H.exportAll()],{type:'application/json'}), a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download='healthkick-backup-'+H.today()+'.json'; document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('imp').onclick=function(){$('impFile').click();};
+  $('impFile').onchange=function(){
+    var f=this.files[0]; if(!f) return;
+    if(!confirm('Replace the data on this device with this backup?')) return;
+    f.text().then(function(t){ try{ H.importAll(t); toast('Imported'); setTimeout(function(){location.reload();},700);}catch(e){toast('That file isn\u2019t a Health Kick backup');} });
+  };
+})();
+</script>
+<script src="hk-nav.js"></script>
+</body>
+</html>

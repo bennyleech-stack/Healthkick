@@ -273,6 +273,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
 .setprep{margin:0 0 14px;padding-left:18px;font-size:14px;line-height:1.5}
 .setprep li{margin-bottom:6px}
 </style>
+<script src="hk-plan.js"></script>
 </head>
 <body>
 
@@ -316,7 +317,7 @@ ol.steps li::before{content:counter(s);position:absolute;left:0;top:11px;width:2
     <div id="planPane">
       <div class="setcard">
         <h3>Set menus</h3>
-        <p class="hint" style="margin:0 0 10px">Six family dinners plus five leftover lunches each for Ben and Amy, with a tickable shopping list.</p>
+        <p class="hint" style="margin:0 0 10px">Six family dinners plus five leftover lunches each for <span class="sm-a1">Adult 1</span> and <span class="sm-a2">Adult 2</span>, with a tickable shopping list.</p>
         <div class="searchrow" style="margin:0">
           <button class="btn solid" id="setW1">Week 1<small>Bolognese week</small></button>
           <button class="btn solid" id="setW2">Week 2<small>Mexican week</small></button>
@@ -1702,10 +1703,10 @@ document.querySelectorAll('.tabs button').forEach(b=>{
   };
 });
 /* =======================================================================
-   Set menus — the family's fixed two-week rotation (Ben, Amy, two kids).
+   Set menus — a family's fixed two-week rotation (two adults, two kids).
    Self-contained: these meals come from cookbooks, not the library above,
    so they never enter S.plan or the published fuelPlan. Macros are the
-   adult plates (Ben / Amy), not the family serve. Ticks live in S.setTicks.
+   adult plates (adult 1 / adult 2), not the family serve. Ticks live in S.setTicks.
    ======================================================================= */
 const SM_MEALS = {
   bol:      {n:'Spag bol', d:'Beef, carrot, celery and zucchini tomato sauce on spaghetti', ben:[640,56], amy:[450,39], plate:'Adults: 1.75× sauce (Amy 1.25×), half the pasta'},
@@ -1786,6 +1787,10 @@ const SET_MENUS = {
 
 let SET_W = 'w1', SET_TAB = 'plan';
 function setTicks(){ if(!S.setTicks||typeof S.setTicks!=='object') S.setTicks={}; return S.setTicks[SET_W] = S.setTicks[SET_W] || []; }
+// Adult plate names come from the plan's household setting (plan.html).
+function smHousehold(){ const P = window.HKPlan && HKPlan.getPlan(); return P ? P.household : {adult1:'Adult 1', adult2:'Adult 2'}; }
+function smNames(html){ const h = smHousehold(); const e = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); return html.replace(/\bBen\b/g, e(h.adult1)).replace(/\bAmy\b/g, e(h.adult2)); }
+document.addEventListener('DOMContentLoaded', () => { const h = smHousehold(); document.querySelectorAll('.sm-a1').forEach(x => x.textContent = h.adult1); document.querySelectorAll('.sm-a2').forEach(x => x.textContent = h.adult2); });
 function smLine(m){ return `Ben ${m.ben[0]} cal, ${m.ben[1]}g · Amy ${m.amy[0]} cal, ${m.amy[1]}g`; }
 
 const SM_RECIPE_OF = {butter:'butter-chicken', korean:'korean-chicken'};
@@ -1815,7 +1820,7 @@ function drawSetPlan(w){
       ${lun?slot('LUNCH',lun,true):''}${din?slot('DINNER',din,false):''}
     </div>`;
   }).join('');
-  return `<p class="shopnote">Kids eat the recipe as written. The numbers are the adult plates. Day totals cover lunch plus dinner, which leaves Ben about 640 cal and 76 g of protein for breakfast and snacks.</p>${html}`;
+  return `<p class="shopnote">Kids eat the recipe as written. The numbers are the adult plates. Day totals cover lunch plus dinner, and the rest of each adult's daily target is left for breakfast and snacks.</p>${html}`;
 }
 function drawSetShop(w){
   const t = setTicks();
@@ -1843,7 +1848,7 @@ function drawSet(){
   const w = SET_MENUS[SET_W];
   setTitle.textContent = w.title;
   [['plan',setTabPlan],['shop',setTabShop],['prep',setTabPrep]].forEach(([k,b])=>b.setAttribute('aria-selected', k===SET_TAB));
-  setBody.innerHTML = SET_TAB==='plan' ? drawSetPlan(w) : SET_TAB==='shop' ? drawSetShop(w) : drawSetPrep(w);
+  setBody.innerHTML = smNames(SET_TAB==='plan' ? drawSetPlan(w) : SET_TAB==='shop' ? drawSetShop(w) : drawSetPrep(w));
 }
 function openSet(id){ SET_W = id; SET_TAB = 'plan'; drawSet(); openSheet('setSheet'); }
 function setShopText(){
@@ -1907,13 +1912,13 @@ const SM_RECIPES = {
 function openRecipe(id){
   const r = SM_RECIPES[id]; if(!r) return;
   smRecipeTitle.textContent = r.title;
-  smRecipeBody.innerHTML = `<p class="hint" style="margin:0 0 12px">${esc(r.sub)}</p>
+  smRecipeBody.innerHTML = smNames(`<p class="hint" style="margin:0 0 12px">${esc(r.sub)}</p>
     <h4 style="margin:0 0 8px;font-size:12px;color:var(--chilli)">INGREDIENTS</h4>
     <div class="shop set"><ul>${r.ing.map(([q,n])=>`<li><span class="q num">${esc(q)}</span><span class="nm">${esc(n)}</span></li>`).join('')}</ul></div>
     <h4 style="margin:14px 0 8px;font-size:12px;color:var(--chilli)">METHOD</h4>
     <ol class="setprep">${r.steps.map(([t,d])=>`<li><b>${esc(t)}:</b> ${esc(d)}</li>`).join('')}</ol>
     <h4 style="margin:0 0 8px;font-size:12px;color:var(--chilli)">NOTES</h4>
-    <ul class="setprep" style="margin-bottom:24px">${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
+    <ul class="setprep" style="margin-bottom:24px">${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`);
   openSheet('smRecipeSheet');
 }
 function recipeFromHash(){ const m = location.hash.match(/^#recipe=([\w-]+)/); if(m) openRecipe(m[1]); }

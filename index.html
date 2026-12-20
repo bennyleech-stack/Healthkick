@@ -645,13 +645,18 @@ canvas{width:100%!important;}
       <div style="font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;font-weight:700;margin-bottom:5px">Health Kick · AI</div>
       <div id="home-greeting" style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.3px;line-height:1.1"></div>
     </div>
-    <div style="background:var(--card);border:1px solid var(--border);border-radius:20px;padding:6px 12px;display:flex;align-items:center;gap:5px">
+    <div style="display:none;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:6px 12px;align-items:center;gap:5px">
       <span style="font-size:12px">🔥</span>
       <span id="stk" style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;color:var(--accent)">0</span>
     </div>
   </div>
 
-  <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden;margin:12px 16px 0">
+  <div id="hk-today"></div>
+
+  <details id="hk-detail" style="margin:12px 16px 0">
+  <summary style="list-style:none;cursor:pointer;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1.4px;font-weight:700;padding:10px 2px;min-height:44px;display:flex;align-items:center;justify-content:space-between">Scores and stats<span style="font-size:14px">▾</span></summary>
+  <div style="margin:0 -16px">
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden;margin:4px 16px 0">
     <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--blue))"></div>
     <div id="strength-score-card"><div style="font-size:10px;color:var(--text3)">Calculating...</div></div>
   </div>
@@ -695,6 +700,8 @@ canvas{width:100%!important;}
     <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--yellow))"></div>
     <div id="muscle-recovery-card"><div style="font-size:10px;color:var(--text3)">Calculating...</div></div>
   </div>
+  </div>
+  </details>
   <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:13px 14px;position:relative;overflow:hidden;margin:8px 16px 0">
     <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--blue))"></div>
     <div style="font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between"><span>Nutrition</span><span id="macro-strip-summary" style="color:var(--text3)"></span></div>
@@ -1002,7 +1009,8 @@ canvas{width:100%!important;}
 
 <div class="page" id="p-goals">
   <div class="ph"><div><div class="pe">Targets</div><div class="pt">Goals</div></div></div>
-  <div style="padding:0 16px 12px"><button class="btn bp bfw" onclick="openM('m-goals')">Edit Goals</button></div>
+  <div style="padding:0 16px 12px"><a class="btn bp bfw" href="plan.html" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">Edit plan and targets</a>
+    <p style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:8px">Calories, macros and goal weight come from your plan. Water is still set here: <button onclick="openM('m-goals')" style="background:none;border:0;color:var(--accent);font:inherit;padding:0;cursor:pointer;text-decoration:underline">edit water and other goals</button>.</p></div>
   <div class="sl2">Nutrition Goals</div>
   <div id="goals-nutrition"></div>
   <div class="sl2">Body &amp; Hydration Goals</div>
@@ -1388,6 +1396,7 @@ canvas{width:100%!important;}
 <div class="toast" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="hk-plan.js"></script>
 <script>
 // ═══════════════════════════════════════════════
 // STATE
@@ -1401,7 +1410,7 @@ let S={
   prep:null,
   mobility:{},
   dayQuality:{},
-  goals:{calories:1900,protein:170,carbs:150,fat:60,fibre:30,water:3800,bodyweight:85},
+  goals:{calories:2000,protein:150,carbs:200,fat:65,fibre:30,water:2500,bodyweight:null},
   showPct:false,
   cm:null,vid:null,dd:null,
   measurements:[],
@@ -3493,6 +3502,7 @@ function rh(){
   checkBadges();
   renderMacroBars();
   renderHomeCards();
+  if(window.HKPlan) HKPlan.renderToday(document.getElementById('hk-today'));
   renderRecoveryScore();
   renderMuscleRecovery();
   renderStrengthScore();
@@ -4751,16 +4761,22 @@ function exportAIReport(){
   lines.push('This report contains my complete fitness and nutrition data from the Health Kick app.');
   lines.push('');
   lines.push('KEY CONTEXT ABOUT ME:');
-  lines.push('- Male, 40yo, 92kg, 5\'7\". Goal: lose ~7kg fat while preserving muscle. Target: 85kg.');
-  lines.push('- Train Mon (Push), Tue (Pull), Thu (Legs), Fri (Recovery). Play football most weekends.');
-  lines.push('- Elbow injury: avoid flat bench, skull crushers, heavy tricep work.');
-  lines.push('- Nutrition goal: 1900 kcal/day, 170g protein. Aggressive deficit for ~1kg/week loss.');
-  lines.push('- IMPORTANT: I do NOT log food consistently. Days with no meal data are BAD days,');
-  lines.push('  not neutral. Assume excess calories, likely alcohol, poor food choices on unlogged days.');
-  lines.push('  The true nutrition picture is significantly worse than logged days suggest.');
+  (function(){
+    const P=window.HKPlan&&HKPlan.getPlan(S);
+    if(!P||!P.setupDone){ lines.push('- No plan set in the app yet.'); return; }
+    const lt=HKPlan.latestTrend(S), st=HKPlan.status(P,S), tg=HKPlan.targets(P,S);
+    const who=[P.sex==='m'?'Male':P.sex==='f'?'Female':null, P.age?P.age+'yo':null, P.height?P.height+'cm':null].filter(Boolean).join(', ');
+    if(who) lines.push('- '+who+'.');
+    lines.push('- Plan: '+P.startWeight+'kg on '+P.startDate+' to '+P.goalWeight+'kg by '+P.goalDate+' (about '+HKPlan.ratePerWeek(P).toFixed(2)+' kg/week outside hold weeks).');
+    if(lt) lines.push('- Current trend weight: '+lt.trend.toFixed(1)+'kg. '+st.text);
+    if(tg.kcal) lines.push('- Daily targets: '+tg.kcal+' kcal, '+tg.protein+'g protein.');
+    lines.push('- Training floor: '+P.training.floor+' sessions/week (bonus '+P.training.bonus+'). Season: '+(P.season.mode==='in'?'in season':'off-season')+'.');
+    if((P.holds||[]).length) lines.push('- Hold weeks (maintenance): '+P.holds.map(h=>h.from+' to '+(h.open?'now':h.to)+(h.label?' ('+h.label+')':'')).join('; ')+'.');
+  })();
+  lines.push('- Food logging is incomplete. Treat days with no meal data as unknown, not as zero or as bad days.');
   lines.push('');
   lines.push('Please analyse and provide:');
-  lines.push('1. Honest overall assessment — account for unlogged days in nutrition analysis');
+  lines.push('1. Honest overall assessment, using logged days only for nutrition averages');
   lines.push('2. Training progress: strength trends, volume, PRs, consistency');
   lines.push('3. Where I am actually vs where I should be given my goals');
   lines.push('4. The 2-3 things that would make the biggest difference right now');
@@ -4818,20 +4834,13 @@ function exportAIReport(){
   const daysWithMeals=last30.filter(d=>S.meals[d]&&S.meals[d].length);
   const daysNoMeals=last30.filter(d=>!S.meals[d]||!S.meals[d].length);
 
-  // IMPORTANT NOTE FOR AI: Ben is inconsistent with food logging.
-  // Days with no meal data are NOT good days — they are likely bad days.
-  // He tends not to log when eating poorly, drinking alcohol, or having a big weekend.
-  // When analysing nutrition, do NOT assume unlogged days = on-plan.
-  // Assume unlogged days likely involved excess calories, alcohol, and poor food choices.
-  // The REAL average is significantly worse than the logged-day average suggests.
-  lines.push('⚠ IMPORTANT NOTE ON NUTRITION DATA:');
-  lines.push('Ben logs meals inconsistently. Days with NO meal data are likely bad days (excess food, alcohol, poor choices) not neutral days.');
-  lines.push('Unlogged days this period: '+daysNoMeals.length+'/30 ('+Math.round(daysNoMeals.length/30*100)+'% of days).');
-  lines.push('Do NOT treat unlogged days as on-plan. The true calorie/protein picture is meaningfully worse than logged averages suggest.');
+  lines.push('NOTE ON NUTRITION DATA:');
+  lines.push('Food logging is incomplete. Unlogged days this period: '+daysNoMeals.length+'/30 ('+Math.round(daysNoMeals.length/30*100)+'% of days).');
+  lines.push('Averages below use logged days only. Treat unlogged days as unknown, and use the weight trend to judge real intake.');
   // Check for alcohol patterns
   const alcDays=last30.filter(d=>(S.meals[d]||[]).some(m=>m.type==='Alcohol'));
   const totalAlcMeals=last30.flatMap(d=>(S.meals[d]||[]).filter(m=>m.type==='Alcohol'));
-  if(alcDays.length)lines.push('Alcohol logged on '+alcDays.length+' days (likely more on unlogged days).');
+  if(alcDays.length)lines.push('Alcohol logged on '+alcDays.length+' days.');
   blank();
 
   const avg=(arr)=>{const f=arr.filter(v=>v>0);return f.length?Math.round(f.reduce((a,b)=>a+b,0)/f.length):0;};
@@ -5515,7 +5524,7 @@ function renderLogModeHome(){
 // ═══════════════════════════════════════════════
 // WEEKLY SESSION FLOOR  (same rules as Blueprint)
 // ═══════════════════════════════════════════════
-const WEEK_FLOOR=3, WEEK_BONUS=4;
+const _HKFB=window.HKPlan?HKPlan.floorBonus():{floor:3,bonus:4};const WEEK_FLOOR=_HKFB.floor,WEEK_BONUS=_HKFB.bonus;
 const PPL_ORDER=['Push A','Pull A','Legs A','Push B','Pull B','Legs B'];
 function weekBoundsHub(){
   const n=new Date();
@@ -5548,7 +5557,8 @@ function renderFloorHome(){
     dots+=`<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;margin-right:6px;font-size:12px;font-weight:800;border:2px ${bonus?'dashed':'solid'} ${on?'var(--accent)':'var(--border2)'};background:${on?'var(--accent)':'transparent'};color:${on?'#0a0f07':'var(--text3)'}">${on?'✓':(bonus?'+':i)}</span>`;
   }
   let msg;
-  if(done>=WEEK_BONUS)msg="Bonus session done. Anything extra is recovery.";
+  if(window.HKPlan&&HKPlan.isAway())msg="Away from home: floor paused."+(done?" Sessions this week still count.":"");
+  else if(done>=WEEK_BONUS)msg="Bonus session done. Anything extra is recovery.";
   else if(done>=WEEK_FLOOR)msg="Floor hit. A 4th session is a bonus, not an obligation.";
   else{
     const need=WEEK_FLOOR-done;

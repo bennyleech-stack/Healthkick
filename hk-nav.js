@@ -10,17 +10,20 @@
   var PAGE = (location.pathname.split('/').pop() || 'index.html');
 
   var TABS = [
-    {id:'home', label:'Home', href:'index.html', match:['index.html',''],
+    {id:'home', label:'Today', href:'index.html', match:['index.html',''],
       icon:'<path d="M3 12L5 10M21 12L19 10M5 10V20a1 1 0 001 1h3v-5a1 1 0 011-1h4a1 1 0 011 1v5h3a1 1 0 001-1V10M5 10L12 4l7 6"/>'},
     {id:'train', label:'Train', href:'blueprint.html', match:['blueprint.html'],
       icon:'<path d="M6 7v10M18 7v10M3 12h2M19 12h2M8 12h8"/>'},
     {id:'food', label:'Food', href:'aifood.html', match:['aifood.html'],
       icon:'<path d="M6 3v7a3 3 0 006 0V3M9 10v11M18 3c-2 2-2 5-2 8s0 6 2 8"/>'},
+    {id:'progress', label:'Progress', href:'progress.html', match:['progress.html'],
+      icon:'<path d="M3 17l5-5 4 4 8-8M15 8h5v5"/>'},
     {id:'more', label:'More', href:null, match:[],
       icon:'<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>'}
   ];
 
   var MORE_LINKS = [
+    {label:'🎯 Plan & settings', href:'plan.html'},
     {label:'🧘 Mobility', href:'mobility.html'},
     {label:'🌙 Sleep', href:'sleep.html'},
     {label:'💧 Hydration', href:'water.html'},
@@ -30,7 +33,7 @@
     {label:'🏃 Cardio Log', href:'cardio.html'},
     {label:'📊 Reports', href:'index.html#reports'},
     {label:'🏆 Body', href:'index.html#body'},
-    {label:'🎯 Goals', href:'index.html#goals'}
+    {label:'⚙️ Hub settings', href:'index.html#goals'}
   ];
 
   function svgIcon(inner){
@@ -38,7 +41,7 @@
   }
 
   var navHtml = '<nav class="hk-nav" aria-label="Health Kick">' + TABS.map(function(t){
-    var isOn = t.match.indexOf(PAGE) > -1;
+    var isOn = t.match.indexOf(PAGE) > -1 || (t.id==='more' && PAGE==='plan.html');
     if(t.id === 'more'){
       return '<button type="button" class="hk-nav-item'+(isOn?' hk-on':'')+'" id="hk-nav-more-btn" aria-haspopup="true">'+svgIcon(t.icon)+t.label+'</button>';
     }
