@@ -5,7 +5,7 @@
    ============================================================ */
 (function(){
 'use strict';
-var H=window.HKPlan, NAMES={gym:'Gym sessions',food:'Food days',sprint:'Sprints or games',steps:'Average steps'};
+var H=window.HKPlan, NAMES={gym:'Gym sessions',food:'Food days',sprint:'Sprints or games',steps:'Steps'};
 function $(id){return document.getElementById(id);}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function num(n){return Number(n).toLocaleString('en-AU');}
@@ -15,11 +15,12 @@ function css(){
   '.hkg-g{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}.hkg-d{border:1px solid var(--hk-border-2);background:none;color:var(--hk-text-2);border-radius:var(--hk-r-sm);min-height:44px;font:600 13px "Plus Jakarta Sans",sans-serif;padding:0}button.hkg-d{cursor:pointer}.hkg-d.good{background:var(--hk-accent-d);border-color:var(--hk-accent);color:var(--hk-accent)}.hkg-d.bad{background:var(--hk-danger-d);border-color:var(--hk-danger);color:var(--hk-danger)}.hkg-d.unlogged{border-style:dashed;border-color:var(--hk-warning);color:var(--hk-warning)}.hkg-d.away{background:var(--hk-surface-2)}.hkg-d.today{outline:2px solid var(--hk-text);outline-offset:1px}'+
   '.hkg-w{display:flex;justify-content:space-between;color:var(--hk-text-2);font-size:12px;margin-top:14px}.hkg-in{width:104px;min-height:44px;text-align:right;font:500 16px "Plus Jakarta Sans",sans-serif;color:var(--hk-text);background:var(--hk-surface-2);border:1px solid var(--hk-border-2);border-radius:var(--hk-r-sm);padding:8px 10px}</style>');
 }
+function isAvg(P){var x=P.goals.steps[H.mondayOf(H.today())];return x?!!x.avg:!!P.goals.stepAvg;}
 var treadOpen=false, PACE={slow:['Easy walk',100],brisk:['Brisk walk',115],jog:['Jog',155],run:['Run',165]};
 function treadRow(P,w,total){
-  var l=P.goals.tread[w.from]||[], h=w.tread?'<p class="note" style="margin-top:8px">'+num(w.phone)+' from your phone plus treadmill makes '+num(total)+' a day.</p>':'';
+  var l=P.goals.tread[w.from]||[], ok=total>=w.goal.steps, h='<div class="hkg-t" style="margin-top:9px"><span class="note">'+(w.tread?num(w.phone)+' phone + '+num(w.tread)+' treadmill':'Total this week')+'</span><b class="'+(ok?'ok':'')+'">'+num(total)+' of '+num(w.goal.steps)+(ok?' ✓':'')+'</b></div>';
   h+=l.map(function(x){return '<div class="hkg-t note"><span>Treadmill, '+H.fmtDate(x.date,{weekday:'short'})+': '+num(x.steps)+' steps</span><button type="button" class="x" data-tx="'+x.id+'" aria-label="Remove">×</button></div>';}).join('');
-  if(!treadOpen)return h+'<button type="button" data-t="open" style="background:none;border:0;color:var(--hk-accent);font:600 13px \'Plus Jakarta Sans\',sans-serif;min-height:44px;padding:0;cursor:pointer">+ Add treadmill</button>';
+  if(!treadOpen)return h+'<button type="button" data-t="open" style="background:none;border:0;color:var(--hk-accent);font:600 13px \'Plus Jakarta Sans\',sans-serif;min-height:44px;padding:0;cursor:pointer">+ Add treadmill</button><button type="button" data-t="unit" style="background:none;border:0;color:var(--hk-text-2);text-decoration:underline;font:500 12.5px \'Plus Jakarta Sans\',sans-serif;min-height:44px;padding:0;margin-left:18px;cursor:pointer">'+(isAvg(P)?'Enter a weekly total instead':'Enter a daily average instead')+'</button>';
   return h+'<p class="note" style="margin-top:10px">Only add this if your phone wasn’t in your pocket, or the steps get counted twice.</p><div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:8px"><div class="hk-field"><label for="trM">Minutes</label><input id="trM" inputmode="numeric" placeholder="30"></div><div class="hk-field"><label for="trP">Pace</label><select id="trP">'+Object.keys(PACE).map(function(k){return '<option value="'+k+'"'+(k==='brisk'?' selected':'')+'>'+PACE[k][0]+'</option>';}).join('')+'</select></div></div><div class="hk-field" style="margin-top:10px"><label for="trS">Or steps, if the treadmill shows them</label><input id="trS" inputmode="numeric" placeholder="optional"></div><div class="row"><button type="button" class="hk-btn hk-primary" data-t="save">Add</button><button type="button" class="hk-btn hk-secondary" data-t="close">Cancel</button></div>';
 }
 function weekCard(P,s){
@@ -30,8 +31,8 @@ function weekCard(P,s){
   }
   return '<div class="sec">This week · '+esc(w.easy?'Break':w.phase.name)+' · '+w.hit+' of '+w.count+' hit</div><div class="hk-card">'+['gym','food','sprint','steps'].filter(function(k){return w.goal[k]>0;}).map(function(k){
     var d=w.done[k],g=w.goal[k],ok=d>=g;
-    return '<div class="hkg-r"><div class="hkg-t"><span>'+NAMES[k]+'</span>'+(k==='steps'?'<span style="display:flex;align-items:center;gap:8px"><input class="hkg-in" id="hkgSteps" inputmode="numeric" aria-label="Average steps a day from your phone this week" placeholder="0" value="'+(w.phone||'')+'"><b class="'+(ok?'ok':'')+'">of '+num(g)+'</b></span>':'<b class="'+(ok?'ok':'')+'">'+d+' of '+g+(ok?' ✓':'')+'</b>')+'</div><div class="hkg-b"><i style="width:'+Math.min(100,d/g*100)+'%"></i></div>'+(k==='steps'?treadRow(P,w,d):'')+'</div>';
-  }).join('')+'<p class="note" style="margin-top:6px">'+(w.easy?'Break week: two sessions and an easy run keep your strength and legs ticking over.':'Three of four is a good week. For steps, enter your phone’s daily average.')+'</p></div>';
+    return '<div class="hkg-r"><div class="hkg-t"><span>'+NAMES[k]+'</span>'+(k==='steps'?'<span style="display:flex;align-items:center;gap:8px"><input class="hkg-in" id="hkgSteps" inputmode="numeric" aria-label="'+(isAvg(P)?'Average steps a day':'Total steps this week')+' from your phone" placeholder="0" value="'+((P.goals.steps[w.from]||{}).n||'')+'"><b>'+(isAvg(P)?'a day':'this week')+'</b></span>':'<b class="'+(ok?'ok':'')+'">'+d+' of '+g+(ok?' ✓':'')+'</b>')+'</div><div class="hkg-b"><i style="width:'+Math.min(100,d/g*100)+'%"></i></div>'+(k==='steps'?treadRow(P,w,d):'')+'</div>';
+  }).join('')+'<p class="note" style="margin-top:6px">'+(w.easy?'Break week: two sessions and an easy run keep your strength and legs ticking over.':'Three of four is a good week. Copy your steps from your phone and treadmill is added on top.')+'</p></div>';
 }
 function blockCard(P,s){
   if(!P.cycle.on)return '';
@@ -128,12 +129,13 @@ function render(P,s,again){
   css(); $('gCheck').innerHTML=checkCard(P,s); $('gYear').innerHTML=yearCard(P,s); bindFifths(P,s,again);
   $('gWeek').innerHTML=weekCard(P,s); $('gBlock').innerHTML=blockCard(P,s); $('gMonths').innerHTML=monthsCard(P,s);
   var st=$('hkgSteps'); if(st)st.onchange=function(){
-    var s2=H.loadState(),p=H.getPlan(s2),n=parseInt(String(st.value).replace(/\D/g,''),10); p.goals.steps[H.mondayOf(H.today())]=n>0?Math.min(n,100000):0; H.savePlan(p); again();
+    var s2=H.loadState(),p=H.getPlan(s2),n=parseInt(String(st.value).replace(/\D/g,''),10), mon=H.mondayOf(H.today()); if(n>0)p.goals.steps[mon]={n:Math.min(n,isAvg(p)?100000:700000),avg:isAvg(p),days:Math.min(7,H.daysBetween(mon,H.today())+1)};else delete p.goals.steps[mon]; H.savePlan(p); again();
   };
   $('gWeek').onclick=function(e){
     var b=e.target.closest('[data-t],[data-tx]'); if(!b)return; var t=b.dataset.t;
     if(t==='open'||t==='close'){treadOpen=t==='open';again();if(treadOpen)$('trM').focus();return;}
     var s2=H.loadState(),p=H.getPlan(s2),mon=H.mondayOf(H.today()),l=p.goals.tread[mon]=p.goals.tread[mon]||[];
+    if(t==='unit'){p.goals.stepAvg=!isAvg(p);delete p.goals.steps[mon];H.savePlan(p);again();$('hkgSteps').focus();return;}
     if(b.dataset.tx)p.goals.tread[mon]=l.filter(function(x){return String(x.id)!==b.dataset.tx;});
     else{var int=function(id){return parseInt(String($(id).value).replace(/[^\d.]/g,''),10)||0;},n=int('trS')||Math.round(Math.min(300,int('trM'))*PACE[$('trP').value][1]/10)*10;if(!(n>0)){$('trM').focus();return;}l.push({id:Date.now(),date:H.today(),steps:Math.min(n,60000)});treadOpen=false;}
     H.savePlan(p);again();

@@ -425,6 +425,30 @@ function sprintSheet(){
   sheet('Sprints',(warn?'<p style="color:var(--orange)">'+warn+'</p>':'')+'<p><b>'+esc(n.title)+'</b>'+(n.back?'<br>It’s been over two weeks, so this steps back a little.':'')+'</p><h4>Warm up, 10 minutes</h4><p>5 minutes easy jog. Leg swings, high knees and skips. Then 3 × 40m at 50%, 60% and 70%.</p><h4>Session</h4><p>'+n.lines.map(esc).join('<br>')+'</p><p class="hkx-s">Use grass and football boots or runners. Stop straight away if a hamstring or calf grabs. Percentages are how fast it feels, not a measured speed.</p><h4>Log it</h4><label class="hkx-lab">Minutes, including warm-up<input class="hkx-in" id="sp-m" inputmode="numeric" value="25"></label><p class="hkx-s">How did it feel?</p><div class="hkx-3">'+[['easy','Easy'],['right','Right'],['hard','Hard']].map(function(f){return '<button type="button" class="hkx-btn" onclick="HKTrain.logSprint(\''+f[0]+'\')">'+f[1]+'</button>';}).join('')+'</div>');
 }
 
+/* ---------- treadmill: one form, from a session, the summary or the Train page ----------
+   Saves to the cardio log, and adds the steps to this week's total unless the phone counted them. */
+var PACE={slow:['Easy walk',100,3],brisk:['Brisk walk',115,4.3],jog:['Jog',155,7],run:['Run',165,9.5]};
+$('cardio-overlay').style.zIndex=205;
+$('cardio-dur').parentNode.insertAdjacentHTML('afterend','<div id="tm-extra"><label class="hkx-lab">Pace<select class="hkx-in" id="tm-p">'+Object.keys(PACE).map(function(k){return '<option value="'+k+'"'+(k==='brisk'?' selected':'')+'>'+PACE[k][0]+'</option>';}).join('')+'</select></label><label class="hkx-lab">Steps, if the treadmill shows them<input class="hkx-in" id="tm-s" inputmode="numeric" placeholder="optional"></label><label style="display:flex;gap:10px;align-items:center;font-size:13px;min-height:48px;color:var(--text)"><input id="tm-k" type="checkbox" style="width:22px;height:22px;flex-shrink:0;accent-color:var(--accent)">My phone was in my pocket, so it already counted these</label><p class="hkx-s" id="tm-n" style="margin-bottom:14px"></p></div>');
+function tmSteps(){return Math.min(60000,parseInt(String($('tm-s').value).replace(/[^\d]/g,''),10)||Math.round(Math.min(300,parseInt($('cardio-dur').value,10)||0)*PACE[$('tm-p').value][1]/10)*10);}
+function tmNote(){var n=tmSteps();$('tm-extra').style.display=_cardioType==='Treadmill'?'block':'none';$('tm-n').textContent=!n?'':$('tm-k').checked?'No steps added.':'Adds about '+n.toLocaleString()+' steps to this week.';}
+['cardio-dur','tm-p','tm-s','tm-k'].forEach(function(id){$(id).addEventListener('input',tmNote);$(id).addEventListener('change',tmNote);});
+var _open=openCardioModal, _pick=selectCardioType, _saveC=saveCardioExtra;
+openCardioModal=function(){_open();$('tm-s').value='';$('tm-k').checked=false;tmNote();};
+selectCardioType=function(t){_pick(t);tmNote();};
+saveCardioExtra=function(){
+  if(_cardioType!=='Treadmill'){_saveC();return;}
+  var n=tmSteps(), pc=PACE[$('tm-p').value], m=Math.min(300,parseInt($('cardio-dur').value,10)||0); if(!m&&n)m=Math.round(n/pc[1]); if(!m){toast('Enter the minutes');return;}
+  var s=load(), bw=(s.bodyweight||[]).slice().sort(function(a,b){return b.date.localeCompare(a.date);})[0], id=Date.now(), add=!$('tm-k').checked&&s.plan;
+  s.cardio=s.cardio||[]; s.cardio.unshift({id:id,type:pc[1]>120?'Running':'Walking',zone:'z2',date:td(),duration:m,distance:0,hr:0,calories:Math.round(pc[2]*((bw&&bw.weight)||75)*m/60),notes:'Treadmill, '+pc[0].toLowerCase()});
+  if(add){var g=s.plan.goals=s.plan.goals||{},w=window.HKPlan.mondayOf(td());g.tread=g.tread||{};(g.tread[w]=g.tread[w]||[]).push({id:id,date:td(),steps:n});}
+  save(s); closeCardioModal(); toast(add?n.toLocaleString()+' steps added':'Treadmill logged'); if($('view-log').style.display!=='flex')renderToday();
+};
+$('sum-progressions').insertAdjacentHTML('afterend','<button type="button" class="cardio-ex-btn" style="width:100%;margin:0 0 12px;min-height:46px" onclick="openCardioModal()">+ Add treadmill</button>');
+function stepCard(){
+  var P=plan(), w=P&&HKPlan.week(P,load()); return '<button type="button" class="hkx-setup" onclick="openCardioModal()"><span>Treadmill'+(w&&w.goal&&w.goal.steps?'<br><small style="font-weight:400;color:var(--text2)">'+w.done.steps.toLocaleString()+' of '+w.goal.steps.toLocaleString()+' steps this week</small>':'')+'</span><b>Add</b></button>';
+}
+
 /* ---------- the live session ---------- */
 var live=null, lock=null;
 function saveDraft(){if(live)write(DRAFT_KEY,live);}
@@ -533,7 +557,7 @@ renderToday=function(){
   var N={gym:'Some exercises were changed to suit '+esc(gym().name)+'.',avoid:'Adjusted for the movements you’re avoiding.',game:'Leg work left out because you have a game within two days.'};
   h+=data.notes.map(function(k){return '<div class="hkx-note">'+N[k]+'</div>';}).join('');
   if(cfg.split==='smart'){var r=recovery();if(Math.max.apply(null,GROUPS.slice(0,7).map(function(g){return r[g].pct;}))<50)h+='<div class="hkx-note">Most muscles are still recovering. A rest day would do more for you today.</div>';}
-  h+=sprintCard();
+  h+=sprintCard()+stepCard();
   var c=$('today-content'), old=c.querySelector('[data-hkx-mode]'); if(old)old.outerHTML=h; else c.insertAdjacentHTML('afterbegin',h);
   var meta=c.querySelector('.session-meta'); if(meta)meta.textContent=(ROTATION_ORDER.length>1?'Session '+(ROTATION_ORDER.indexOf(name)+1)+' of '+ROTATION_ORDER.length+' · ':'')+'about '+data.minutes+' min'+(data.isDeload?' · deload':'');
   var j=c.querySelector('.rot-jump'); if(j&&ROTATION_ORDER.length<2)j.style.display='none';

@@ -53,7 +53,7 @@
       // The year in parts. checks: {0: baseline, 1..n: end of each part}, goals: one major goal per part.
       fifths:{ on:false, start:null, parts:5, goals:[], checks:{} },
       rebases:[],                     // [{date, kg, goal}] line restarted from here, history kept
-      goals:{ phases:[], steps:{}, tread:{} }   // steps: {monday: phone average a day}, tread: {monday: [{id, date, steps}]} walked without the phone
+      goals:{ phases:[], steps:{}, tread:{} }   // steps: {monday: {n, avg, days}} from the phone, a week's total or a daily average over that many days. tread: {monday: [{id, date, steps}]} walked without the phone
     };
   }
   function merge(base, over){
@@ -145,11 +145,11 @@
     Object.keys(game).forEach(function(k){ run[k]=1; });
     var food=0, t=targets(plan,s,d);
     for(i=0;i<7;i++){ x=addDays(mon,i); var e=eatenOn(s,x), lim=plan.cycle.limits[x]||t.kcal; if(x<=today() && e.n && lim && e.protein>=t.protein*0.97 && e.kcal<=lim*1.03 && e.kcal>=lim*0.5) food++; }
-    // Treadmill steps the phone missed, spread over the days so far this week.
-    var tread=(plan.goals.tread[mon]||[]).reduce(function(a,x){ return a+x.steps; },0), so=Math.max(1,Math.min(7,daysBetween(mon,today())+1)), phone=plan.goals.steps[mon]||0;
-    var done={ gym:Object.keys(days(s.workouts,function(w){ return w.type==='strength'||w.bpSession; })).length, food:food, sprint:Object.keys(run).length, steps:phone+Math.round(tread/so) };
+    // Steps are weekly totals: what the phone counted plus treadmill steps it missed.
+    var tread=(plan.goals.tread[mon]||[]).reduce(function(a,x){ return a+x.steps; },0), st=plan.goals.steps[mon]||{n:0}, phone=st.avg?Math.round(st.n*st.days):st.n;
+    var done={ gym:Object.keys(days(s.workouts,function(w){ return w.type==='strength'||w.bpSession; })).length, food:food, sprint:Object.keys(run).length, steps:phone+tread };
     // Mostly a break week: tick over with two gym sessions and one easy run, no food goal.
-    var easy=hard<4, goal=ph?{ gym:easy?Math.min(2,ph.gym):ph.gym, food:easy?0:Math.max(1,Math.round(ph.food*hard/7)), sprint:ph.sprint, steps:ph.steps }:null;
+    var easy=hard<4, goal=ph?{ gym:easy?Math.min(2,ph.gym):ph.gym, food:easy?0:Math.max(1,Math.round(ph.food*hard/7)), sprint:ph.sprint, steps:ph.steps*7 }:null;
     var out={from:mon, to:sun, phase:ph, easy:easy, goal:goal, done:done, phone:phone, tread:tread, hit:0, count:0};
     if(goal) ['gym','food','sprint','steps'].forEach(function(k){ if(goal[k]>0){ out.count++; if(done[k]>=goal[k]) out.hit++; } });
     return out;
