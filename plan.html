@@ -177,8 +177,9 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
 
   <div class="sec">Your data</div>
   <div class="hk-card">
-    <p class="note" style="margin-top:0">Everything stays on this device. Export a backup before big changes.</p>
+    <p class="note" style="margin-top:0">Everything stays on this device. The app saved a copy by itself before its last big update.</p>
     <div class="row"><button class="hk-btn hk-secondary" id="exp" type="button">Export backup</button><button class="hk-btn hk-secondary" id="imp" type="button">Import</button></div>
+    <div class="row" id="autoRow" hidden><button class="hk-btn hk-secondary" id="autoBtn" type="button"></button></div>
     <input id="impFile" type="file" accept="application/json,.json" hidden>
   </div>
 
@@ -328,6 +329,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     var blob=new Blob([H.exportAll()],{type:'application/json'}), a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='healthkick-backup-'+H.today()+'.json'; document.body.appendChild(a); a.click(); a.remove();
   };
+  var ab=H.autoBackupDate(); if(ab){ $('autoRow').hidden=false; $('autoBtn').textContent='Go back to the copy from '+H.fmtDate(ab); $('autoBtn').onclick=function(){ if(confirm('Go back to how everything was on '+H.fmtDate(ab)+'? Anything logged since then will be lost.')&&H.restoreAuto()){ toast('Restored'); setTimeout(function(){location.href='index.html';},700); } }; }
   $('imp').onclick=function(){$('impFile').click();};
   $('impFile').onchange=function(){
     var f=this.files[0]; if(!f) return;

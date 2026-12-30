@@ -419,6 +419,41 @@
     Object.keys(o.data).forEach(function(k){ if(EXPORT_KEYS.indexOf(k)>-1) localStorage.setItem(k, o.data[k]); });
   }
 
+  // One automatic copy of everything, taken before this version first changes anything.
+  var SAFE='hk_backup_auto';
+  function autoBackup(){ try{ if(localStorage.getItem(KEY) && !localStorage.getItem(SAFE)) localStorage.setItem(SAFE, exportAll()); }catch(e){ try{ localStorage.removeItem(SAFE); }catch(x){} } }
+  function restoreAuto(){ var j=localStorage.getItem(SAFE); if(!j) return false; localStorage.removeItem('hk_train'); localStorage.removeItem('hk_train_draft'); importAll(j); return true; }
+  function autoBackupDate(){ var o=loadJSON(SAFE); return o&&o.exported?ymd(new Date(o.exported)):null; }
+
+  // Quick setup: blocks, weekly goals and a training split in one go, from next Monday.
+  function quickSetup(o){
+    var s=loadState(), p=getPlan(s); if(!p) return false;
+    var mon=mondayOnOrAfter(today());
+    p.startWeight=o.weight||p.startWeight; p.startDate=mon; p.kcalOverride=o.kcal||null; p.proteinOverride=o.protein||null;
+    p.cycle.on=true; p.cycle.start=mon; p.training.blockStart=mon;
+    if(o.winter){ var y=+mon.slice(0,4), first=mondayOnOrAfter(y+'-03-29'); if(mon>y+'-08-29') first=mondayOnOrAfter((y+1)+'-03-29'); p.season.from=first; p.season.to=first.slice(0,4)+'-08-29'; if(!p.season.gameDays.length) p.season.gameDays=[0]; }
+    refresh(p); p.goals.phases=suggestPhases(p); s.plan=p; applyTargets(s); if(!saveState(s)) return false;
+    if((p.training.floor||3)<=3){
+      try{
+        var t=loadJSON('hk_train')||{}; t.split='full'; t.minutes=t.minutes||60; t.rotation=['Full A','Full B','Full C']; localStorage.setItem('hk_train',JSON.stringify(t));
+        var w=loadJSON('bp_weights')||{}; if(w._meta){ w._meta.rotationPosition=0; w._meta.swapToday=null; w._meta.skipAt=null; w._meta.todayOverride=null; localStorage.setItem('bp_weights',JSON.stringify(w)); }
+      }catch(e){}
+    }
+    return true;
+  }
+  function quickCard(el, plan, s){
+    if(plan.cycle.on || plan.goals.phases.length || plan.goals.skip || plan.goalDate<=addDays(mondayOnOrAfter(today()),28)) return;
+    var t=targets(plan,s,today()), mon=mondayOnOrAfter(today());
+    function f(id,l,v){ return '<div class="hk-field" style="flex:1;min-width:0"><label for="'+id+'">'+l+'</label><input id="'+id+'" inputmode="decimal" style="width:100%" value="'+(v==null?'':v)+'"></div>'; }
+    el.insertAdjacentHTML('afterbegin','<div class="hkt" id="hkQuick"><div class="hkt-v">Set up your year</div><div class="hkt-s">Starts '+fmtDate(mon,{weekday:'long',day:'numeric',month:'long'})+'. Four hard weeks, then two off, with weekly goals and full body training. Your goal stays '+esc(plan.goalWeight)+' kg by '+fmtDate(plan.goalDate,{day:'numeric',month:'long',year:'numeric'})+'.</div>'
+      +'<div style="display:flex;gap:8px;margin-top:12px;align-items:flex-end">'+f('hkqW','Weight (kg)',plan.startWeight)+f('hkqK','Calories',t.kcal)+f('hkqP','Protein (g)',t.protein)+'</div>'
+      +'<label style="display:flex;gap:10px;align-items:center;font-size:13px;min-height:44px;margin-top:8px"><input id="hkqS" type="checkbox" checked style="width:22px;height:22px;flex-shrink:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--hk-accent)">I play winter sport, April to August</label>'
+      +'<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="hkt-b" id="hkqGo" style="min-height:44px;flex:1;font-size:14px">Set it up</button><button type="button" class="hkt-b g" id="hkqNo" style="min-height:44px">Not now</button></div></div>');
+    function n(id){ var v=parseFloat(el.querySelector('#'+id).value); return isFinite(v)&&v>0?v:null; }
+    el.querySelector('#hkqGo').onclick=function(){ if(quickSetup({weight:n('hkqW'),kcal:n('hkqK'),protein:n('hkqP'),winter:el.querySelector('#hkqS').checked})) location.reload(); };
+    el.querySelector('#hkqNo').onclick=function(){ var s2=loadState(), p=getPlan(s2); p.goals.skip=true; s2.plan=p; saveState(s2); renderToday(el); };
+  }
+
   // ---------- small SVG sparkline ----------
   function sparkline(plan, s, w, h){
     w=w||120; h=h||34;
@@ -483,6 +518,7 @@
       ask='<div class="hkt-row"><div><div class="hkt-k">Yesterday</div><div class="hkt-v">Was it a good day?</div><div class="hkt-s">No full day of food logged'+(plan.cycle.unloggedBad?', so it counts as bad unless you say otherwise.':'.')+'</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button type="button" class="hkt-b" data-mark="good">Good</button><button type="button" class="hkt-b g" data-mark="bad">Bad</button></div></div>';
     var wg=week(plan,s), goals='';
     if(wg.goal){ var bi=blockInfo(plan,d); goals='<div class="hkt-row"><div><div class="hkt-k">This week</div><div class="hkt-v">'+wg.hit+' of '+wg.count+' goals hit</div><div class="hkt-s">'+(bi?(bi.type==='hard'?'Next break: '+bi.block.rest+' days from '+fmtDate(bi.block.restFrom)+'.':'Next hard block starts '+fmtDate(addDays(bi.block.restTo,1))+'.'):(plan.cycle.on&&plan.cycle.start>d?'First hard block starts '+fmtDate(plan.cycle.start)+'.':esc(wg.phase.name)))+'</div></div><a class="hkt-b g" href="progress.html">See</a></div>'; }
+    else if(plan.cycle.on && plan.cycle.start>d) goals='<div class="hkt-row"><div><div class="hkt-k">Coming up</div><div class="hkt-v">First hard block starts '+fmtDate(plan.cycle.start,{weekday:'long',day:'numeric',month:'long'})+'</div><div class="hkt-s">Nothing counts until then.</div></div><a class="hkt-b g" href="progress.html">See</a></div>';
     el.innerHTML=css+'<div class="hkt"><div class="hkt-h">'+esc(head)+'</div>'+ask
       +'<div class="hkt-row"><div><div class="hkt-k">Train</div><div class="hkt-v">'+trainV+'</div><div class="hkt-s">'+trainSub+'</div></div>'+trainBtn+'</div>'
       +'<div class="hkt-row"><div><div class="hkt-k">Food</div><div class="hkt-v hkt-num">'+foodV+'</div><div class="hkt-s">'+foodS+'</div></div><a class="hkt-b g" href="aifood.html">Log</a></div>'
@@ -492,11 +528,13 @@
       +'<div class="hkt-row" style="padding-bottom:0"><div class="hkt-s">'+(away?'Away since '+fmtDate(awayHold(plan).from)+'. The line picks up again when you\u2019re back.':'Away from home? Training and food ease off until you\u2019re back.')+'</div>'
       +'<button class="hkt-b g" id="hktAway" type="button">'+(away?'I\u2019m back':'I\u2019m away')+'</button></div>'
       +'</div>';
+    quickCard(el,plan,s);
     el.querySelectorAll('[data-mark]').forEach(function(b){ b.onclick=function(){ markDay(y,b.dataset.mark); renderToday(el); }; });
     var ab=el.querySelector('#hktAway'); if(ab) ab.onclick=function(){ setAway(!away); location.reload(); };
   }
 
   // Keep ft6.goals in step with the plan on every page load.
+  autoBackup();
   try{ var s0=loadState(); if(s0.plan && applyTargets(s0)) saveState(s0); }catch(e){}
 
   window.HKPlan={
@@ -510,6 +548,7 @@
     status:status, recalcPreview:recalcPreview,
     dayType:dayType, gameWithin:gameWithin, rotationState:rotationState, legsSwap:legsSwap, sessionsThisWeek:sessionsThisWeek,
     blockStart:blockStart, floorBonus:floorBonus, eatenOn:eatenOn, lastActivityGap:lastActivityGap,
+    quickSetup:quickSetup, restoreAuto:restoreAuto, autoBackupDate:autoBackupDate,
     exportAll:exportAll, importAll:importAll, sparkline:sparkline, renderToday:renderToday
   };
 })();
