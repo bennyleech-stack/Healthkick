@@ -228,7 +228,7 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
     </div>
     <div id="week-badge" class="week-badge">
       <span class="week-num" id="week-num">W1</span>
-      <span class="week-lbl" id="week-lbl">of 24</span>
+      <span class="week-lbl" id="week-lbl"></span>
     </div>
   </div>
 
@@ -254,19 +254,6 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
     <div id="pane-progress" style="display:none">
       <div class="sec">Last 7 days by muscle</div>
       <div id="tally-card" style="margin:0 16px 4px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--rs)"></div>
-      <div class="sec">24-Week Journey</div>
-      <div class="milestone-track">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
-          <div style="font-size:12px;font-weight:700;color:var(--text)">Week <span id="prog-week">1</span> of 24</div>
-          <div style="font-size:11px;color:var(--text3)"><span id="prog-days">168</span> days to 19 Dec</div>
-        </div>
-        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="prog-bar" style="width:0%"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-bottom:12px">
-          <span>6 Jul 2026</span><span>19 Dec 2026</span>
-        </div>
-        <div id="milestones"></div>
-      </div>
-
       <div class="sec">Weight Adjustment Check</div>
       <div id="adj-card"></div>
 
@@ -280,10 +267,6 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
         <div class="milestone-row"><span class="m-label">Sessions this week</span><span class="m-val" id="p-sessions">—</span></div>
       </div>
 
-      <div class="sec">Diet Break</div>
-      <div id="diet-break-card" style="margin:0 16px 12px;padding:12px 14px;border-radius:var(--rs);border:1px solid var(--border);background:var(--card)">
-        <div id="diet-break-content"></div>
-      </div>
     </div>
 
     <!-- HISTORY PANE -->
@@ -445,7 +428,6 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
 // ════════════════════════════════════════════════════════════════
 // Monday of Week 1. Set in plan.html (Training block), else derived from logged sessions.
 const START_DATE = (window.HKPlan && HKPlan.blockStart()) || (function(){const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
-const END_DATE   = '2026-12-19'; // 40th birthday
 const DELOAD_WEEKS = [7, 14, 21];
 
 const SESSIONS = {
@@ -535,14 +517,6 @@ const SESSIONS = {
     ]
   }
 };
-
-const MILESTONES = [
-  {date:'2026-07-06', week:0, kg:94, waist:42, label:'Start'},
-  {date:'2026-08-30', week:8, kg:89.5, waist:39.5, label:'Week 8'},
-  {date:'2026-09-21', week:12, kg:87.5, waist:38, label:'Week 12 (Diet Break)'},
-  {date:'2026-11-01', week:17, kg:85.5, waist:37, label:'Week 17'},
-  {date:'2026-12-19', week:24, kg:84, waist:35.5, label:'🎂 40th Birthday'},
-];
 
 const ROTATION_ORDER = ['Push A', 'Pull A', 'Legs A', 'Push B', 'Pull B', 'Legs B'];
 
@@ -1177,7 +1151,7 @@ function weekFloorHtml(){
   const away = window.HKPlan && HKPlan.isAway();
   if(away) msg = done ? `Away from home: floor paused. ${done} session${done===1?'':'s'} this week still count${done===1?'s':''}.` : 'Away from home: floor paused. Train if there\u2019s a gym; a walk or 20 minutes of bodyweight work is plenty otherwise.';
   else if(done >= WEEK_BONUS) msg = 'Bonus session done. Anything extra is recovery.';
-  else if(done >= WEEK_FLOOR) msg = 'Floor hit. A 4th session is a bonus, not an obligation.';
+  else if(done >= WEEK_FLOOR) msg = 'Goal hit. Anything more is a bonus.';
   else {
     const need = WEEK_FLOOR - done;
     if(need > daysLeft) msg = `${need} to go with ${daysLeft} day${daysLeft===1?'':'s'} left. Floor is out of reach, so do what you can and reset Monday.`;
@@ -1288,7 +1262,7 @@ function renderToday(){
   const badge = document.getElementById('week-badge');
   badge.className = 'week-badge' + (deload?' deload-badge':'');
   document.getElementById('week-num').textContent = 'W'+weekNum;
-  document.getElementById('week-lbl').textContent = deload ? '— DELOAD' : 'of 24';
+  document.getElementById('week-lbl').textContent = deload ? '— DELOAD' : 'of this block';
   document.getElementById('deload-notice').style.display = deload ? 'block' : 'none';
 
   const container = document.getElementById('today-content');
@@ -1312,7 +1286,7 @@ function renderToday(){
       <span onclick="endReturnMode()" style="display:block;margin-top:6px;font-size:10px;color:var(--text3);text-decoration:underline;cursor:pointer">Skip this and train at full effort</span>
     </div>` : '';
   const short = sessionData.isShort;
-  const modeHtml = `<div style="display:flex;gap:6px;margin:0 16px 10px">
+  const modeHtml = `<div data-hkx-mode style="display:flex;gap:6px;margin:0 16px 10px">
       <button onclick="setShortToday(false)" style="flex:1;padding:9px;border-radius:var(--rs);border:1px solid ${short?'var(--border)':'var(--gold)'};background:${short?'transparent':'var(--gold-d)'};color:${short?'var(--text3)':'var(--gold)'};font-size:11px;font-weight:700;font-family:inherit;cursor:pointer">Full · ~60 min</button>
       <button onclick="setShortToday(true)" style="flex:1;padding:9px;border-radius:var(--rs);border:1px solid ${short?'var(--gold)':'var(--border)'};background:${short?'var(--gold-d)':'transparent'};color:${short?'var(--gold)':'var(--text3)'};font-size:11px;font-weight:700;font-family:inherit;cursor:pointer">Short · ~30 min</button>
     </div>`;
@@ -1978,7 +1952,8 @@ function saveSession(){
     for(let s=0;s<ex.effectiveSets;s++){
       const w = parseFloat(document.getElementById(`w-${ei}-${s}`)?.value)||0;
       const r = parseInt(document.getElementById(`r-${ei}-${s}`)?.value)||0;
-      if(r>0) sets.push({weight:w, reps:r, rating:_currentRating[`${ei}-${s}`] || 'right'});
+      if(!(r>0) || (window.HKTrain && !HKTrain.setDone(ei,s))) continue; // only ticked sets count
+      sets.push({weight:w, reps:r, rating:_currentRating[`${ei}-${s}`] || 'right'});
       totalVol += w*r;
       totalSets++;
     }
@@ -2025,6 +2000,7 @@ function saveSession(){
   save(s);
   advanceRotation();
   bumpReturnMode();
+  if(window.HKTrain){ progressions.length = 0; HKTrain.upNext(exercises).forEach(p=>progressions.push(p)); }
 
   const scoreAfter = bpStrengthScore(s);
   const prs = exercises.map(ex=>{
@@ -2066,7 +2042,7 @@ function saveSession(){
     ).join('');
   } else {
     progNote.style.display = 'none';
-    progList.innerHTML = '<div style="font-size:12px;color:var(--text3);text-align:center;padding:10px 0">Rate every set on a lift Easy to earn a weight increase next time.</div>';
+    progList.innerHTML = '<div style="font-size:12px;color:var(--text3);text-align:center;padding:10px 0">No weight increases yet. Next time you\u2019ll aim for a rep or two more.</div>';
   }
 
   cancelLog();
@@ -2084,36 +2060,9 @@ function closeSummary(){
 function renderProgress(){
   renderTally();
   const weekNum = getWeekNum();
-  const totalWeeks = 24;
-  const pct = Math.min(100, Math.round((weekNum-1)/totalWeeks*100));
-  document.getElementById('prog-week').textContent = weekNum;
-  document.getElementById('prog-bar').style.width = pct+'%';
-
-  // Days remaining
-  const daysLeft = Math.max(0,Math.round((new Date(END_DATE+'T00:00:00')-new Date())/(1000*60*60*24)));
-  document.getElementById('prog-days').textContent = daysLeft;
-
-  // Milestones
   const s = load();
   const bwSorted = [...(s.bodyweight||[])].sort((a,b)=>b.date.localeCompare(a.date));
   const currentBW = bwSorted.length ? bwSorted[0].weight : null;
-  const el = document.getElementById('milestones');
-  el.innerHTML = MILESTONES.map(m=>{
-    const isNext = getWeekNum() <= m.week && m.week > 0;
-    const isPast = m.week < weekNum-1;
-    const isCurrent = Math.abs(m.week - weekNum) <= 1;
-    return `<div class="milestone-row">
-      <div>
-        <div class="m-label">${m.label}</div>
-        <div style="font-size:9px;color:var(--text3)">${fd(m.date)}</div>
-      </div>
-      <div style="text-align:right">
-        <div class="m-val ${isCurrent?'current':isPast?'achieved':''}">${m.kg}kg target</div>
-        <div style="font-size:9px;color:var(--text3)">~${m.waist}" waist</div>
-      </div>
-    </div>`;
-  }).join('');
-
   // Weekly numbers
   const last7 = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');});
   const bw7 = (s.bodyweight||[]).filter(e=>last7.includes(e.date)).map(e=>e.weight);
@@ -2122,7 +2071,7 @@ function renderProgress(){
 
   const measurements = (s.measurements||[]);
   const lastWaist = measurements.filter(m=>m.waist).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  document.getElementById('p-waist').textContent = lastWaist ? lastWaist.waist+'"' : '—';
+  document.getElementById('p-waist').textContent = lastWaist ? lastWaist.waist+' cm' : '—';
 
   const meals7 = last7.flatMap(d=>(s.meals&&s.meals[d])||[]);
   const kcal7 = last7.map(d=>(s.meals&&s.meals[d]||[]).reduce((a,m)=>a+m.calories,0)).filter(v=>v>0);
@@ -2139,9 +2088,6 @@ function renderProgress(){
 
   // Adjustment card
   renderAdjustment(bwSorted, weekNum);
-
-  // Diet break
-  renderDietBreak(weekNum);
 }
 
 function renderAdjustment(bwSorted, weekNum){
@@ -2176,20 +2122,6 @@ function renderAdjustment(bwSorted, weekNum){
   }
   el.className='adj-card '+cls;
   el.innerHTML=`<div class="adj-title">${title}</div><div class="adj-body">${body}<br><span style="font-size:10px;opacity:.7">Based on 14-day trend: ${oldest}kg → ${newest}kg</span></div>`;
-}
-
-function renderDietBreak(weekNum){
-  const el = document.getElementById('diet-break-content');
-  if(weekNum===12){
-    el.parentElement.style.background='rgba(200,168,75,.08)';
-    el.parentElement.style.borderColor='rgba(200,168,75,.35)';
-    el.innerHTML=`<div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:4px">🎉 This is your Diet Break Week!</div><div style="font-size:12px;color:var(--text2);line-height:1.5">Eat at ~2,600 kcal for 7 days. This is scheduled — not a failure. It resets hormones, hunger and adherence for the final 12-week push. Back to 2,100 kcal next Monday.</div>`;
-  } else if(weekNum>12){
-    el.innerHTML=`<div style="font-size:12px;color:var(--text3)">Diet break was Week 12 (21 Sep). Final 12-week push — stay at 2,100 kcal.</div>`;
-  } else {
-    const weeksLeft = 12-weekNum;
-    el.innerHTML=`<div style="font-size:12px;color:var(--text3)">Scheduled diet break: <strong style="color:var(--gold)">Week 12 (w/c 21 Sep)</strong> — ${weeksLeft} week${weeksLeft!==1?'s':''} away. Stay compliant until then.</div>`;
-  }
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -2228,5 +2160,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&_currentT
 renderToday();
 </script>
 <script src="hk-nav.js"></script>
+<script src="hk-train.js"></script>
 </body>
 </html>

@@ -5541,6 +5541,7 @@ function weekSessionCount(){
 function bpNextSession(){
   try{
     const w=JSON.parse(localStorage.getItem('bp_weights')||'{}');
+    if(w._meta&&window.HKPlan)return HKPlan.rotationState().next;
     if(w._meta&&w._meta.splitVersion==='ppl-v1')return PPL_ORDER[w._meta.rotationPosition%PPL_ORDER.length];
   }catch(e){}
   return null;
@@ -5559,7 +5560,7 @@ function renderFloorHome(){
   let msg;
   if(window.HKPlan&&HKPlan.isAway())msg="Away from home: floor paused."+(done?" Sessions this week still count.":"");
   else if(done>=WEEK_BONUS)msg="Bonus session done. Anything extra is recovery.";
-  else if(done>=WEEK_FLOOR)msg="Floor hit. A 4th session is a bonus, not an obligation.";
+  else if(done>=WEEK_FLOOR)msg="Goal hit. Anything more is a bonus.";
   else{
     const need=WEEK_FLOOR-done;
     if(need>daysLeft)msg=need+" to go with "+daysLeft+" day"+(daysLeft===1?"":"s")+" left. Floor is out of reach this week, so do what you can and reset Monday.";

@@ -11,6 +11,9 @@ Open `index.html`. The Today card asks you to set up a plan (`plan.html`):
 - **Training:** usual days, weekly floor and bonus, make-up day, training block start.
 - **Sport season:** off-season or in season, game days and no-training days. In season, the training app won't serve Legs within two days of a game.
 - **Hold weeks:** holidays and trips. Target is maintenance on those days, and the line is spread over the remaining days so the goal date doesn't move.
+- **Hard blocks and breaks (optional):** for example 28 hard days then 14 off. Each bad day in a hard block takes a day off the next break, down to a minimum. Breaks are maintenance and work like hold weeks, so the goal date stays put.
+- **Year in parts (optional):** a week counter to the goal date, split into fifths (or 2 to 6 parts). Each part has one major goal and ends with a check-in: measure again, compare, and choose whether to use recalculated targets. Restarts of the line are kept in `plan.rebases`, so past targets stay as they were.
+- **Weekly goals:** gym sessions, food days, sprints and steps, by phase.
 - **Weekly check-in day** and **household names** (for the adult plates in Fuel's set menus).
 
 Nothing personal is hardcoded. Weights are in kg.
@@ -20,8 +23,8 @@ Nothing personal is hardcoded. Weights are in kg.
 | Page | What it does |
 |---|---|
 | `index.html` | Today: next session, food left, weight vs the line. Reports, body and hub settings below. |
-| `progress.html` | Trend vs planned line, weigh-ins, weekly review, calorie check, checkpoints. |
-| `blueprint.html` | Training rotation (PPL), progression, week floor, game-day swap. |
+| `progress.html` | Weekly goals, hard block calendar, trend vs planned line, weigh-ins, weekly review, calorie check, monthly goals (`hk-goals.js`). |
+| `blueprint.html` | Training: splits, progression, live session logging, recovery, strength levels, week floor, game-day swap. Engine in `hk-train.js`. |
 | `aifood.html` | Food log (natural language), reads targets from the plan. |
 | `fuel.html` | High-protein meal library, week planner and family set menus. |
 | `plan.html` | Plan setup and settings, export/import. |
@@ -31,12 +34,13 @@ Nothing personal is hardcoded. Weights are in kg.
 
 `hk-plan.js` is loaded in the `<head>` of the hub, training, food, Fuel, plan and progress pages. On every load it computes today's targets from the plan and writes them into `ft6.goals`, so every app that reads `ft6.goals` follows the plan.
 
-- **Line:** straight from start to goal across non-hold days, with quarterly checkpoints.
+- **Line:** straight from start to goal across non-hold days, with a target for the end of each month.
 - **Trend:** a time-aware exponential average of daily weights, so single readings matter less.
 - **Calories:** estimated maintenance minus the deficit the line needs (or your fixed number). Hold days are maintenance.
 - **Protein:** g per kg of goal weight (default 2.0).
 - **Calorie check:** after about two weeks of weigh-ins and 10 logged food days, Progress compares intake with the trend and suggests a better target. It never applies it on its own.
-- **Unlogged days** are neutral. They're left out of averages rather than counted as good or bad.
+- **Unlogged days** are left out of averages. In a hard block they count as bad unless you mark them good or turn that off.
+- **Bad day:** more than 10% over the calorie target that applied that day (kept in `plan.cycle.limits`). Marks set by hand are in `plan.cycle.marks` and win.
 - **Drift:** if the trend sits more than 1 kg behind the line for two weeks, Progress offers to restart the line from today and keep the goal date.
 
 ## Data keys
@@ -45,6 +49,8 @@ Nothing personal is hardcoded. Weights are in kg.
 |---|---|---|
 | `ft6` | hub + most apps | Workouts, meals, bodyweight, goals, and `plan` (the plan config, below). |
 | `bp_weights` | training | Progression history and `_meta` (rotation position, overrides, `swapToday`, `skipAt`). |
+| `hk_train` | training | Split, goal, session length, gyms, movements to avoid, supersets, own exercises and routine, current session names. |
+| `hk_train_draft` | training | Unfinished session. Cleared on save or the next day. Not in backups. |
 | `fuel1` | Fuel | Meal library, week plan, set-menu ticks. |
 | `fuelPlan` | Fuel → food | Published week plan the food log quick-adds from. |
 | `mobility_v1` | mobility | Mobility routines. |
@@ -82,3 +88,7 @@ python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000.
+
+## Offline
+
+`sw.js` tries the network first and falls back to the last saved copy, so new versions show straight away and the gym with no signal still works.

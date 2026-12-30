@@ -108,9 +108,47 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     <div class="row"><button class="hk-btn hk-secondary" id="newBlock" type="button">Start a new block next Monday</button></div>
   </div>
 
+  <div class="sec">Hard blocks and breaks</div>
+  <div class="hk-card">
+    <div class="seg" id="cyOn"><button type="button" data-v="0">Steady all year</button><button type="button" data-v="1">Blocks and breaks</button></div>
+    <div id="cyBox">
+      <div class="hk-field" style="margin-top:12px"><label for="cyS">First hard day</label><input id="cyS" type="date"></div>
+      <div class="grid3" style="margin-top:12px">
+        <div class="hk-field"><label for="cyH">Hard days</label><input id="cyH" type="number" min="7" max="84" inputmode="numeric"></div>
+        <div class="hk-field"><label for="cyR">Break days</label><input id="cyR" type="number" min="1" max="28" inputmode="numeric"></div>
+        <div class="hk-field"><label for="cyM">Shortest break</label><input id="cyM" type="number" min="0" max="28" inputmode="numeric"></div>
+      </div>
+      <label style="display:flex;gap:10px;align-items:center;font-size:13px;margin-top:14px;min-height:44px"><input id="cyU" type="checkbox" style="width:20px;height:20px;flex-shrink:0">Days with no food logged count as bad</label>
+      <p class="note" id="cyNote"></p>
+      <p class="hint">A bad day is more than 10% over your calories. Each one takes a day off the next break, down to the shortest break. Hold weeks and away days never count. On a break, food goes to maintenance and training drops to two sessions a week.</p>
+    </div>
+  </div>
+
+  <div class="sec">Year in parts</div>
+  <div class="hk-card">
+    <div class="seg" id="fiOn"><button type="button" data-v="0">Off</button><button type="button" data-v="1">On</button></div>
+    <div id="fiBox"><div class="grid2" style="margin-top:12px">
+      <div class="hk-field"><label for="fiS">Week 1 starts</label><input id="fiS" type="date"></div>
+      <div class="hk-field"><label for="fiN">Parts</label><select id="fiN"><option value="2">Halves</option><option value="3">Thirds</option><option value="4">Quarters</option><option value="5">Fifths</option><option value="6">Sixths</option></select></div>
+    </div><p class="note" id="fiNote"></p></div>
+    <p class="hint">Counts the weeks to your goal date. Each part has one major goal and ends with a check-in, where you measure again and reset your targets. Change the goals on Progress.</p>
+  </div>
+
+  <div class="sec">Weekly goals</div>
+  <div class="hk-card">
+    <div id="phases"></div>
+    <div class="row"><button class="hk-btn hk-secondary" id="phFill" type="button">Fill in for me</button><button class="hk-btn hk-secondary" id="phAdd" type="button">Add phase</button></div>
+    <p class="hint">Each phase runs until the next one starts. A food day is one that hits your protein and stays within your calories. Fill in for me uses your start date and season dates.</p>
+  </div>
+
   <div class="sec">Sport season</div>
   <div class="hk-card">
     <div class="seg" id="season"><button type="button" data-v="off">Off-season</button><button type="button" data-v="in">In season</button></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="hk-field"><label for="seF">Season starts</label><input id="seF" type="date"></div>
+      <div class="hk-field"><label for="seT">Season ends</label><input id="seT" type="date"></div>
+    </div>
+    <p class="hint">Add both dates and the app switches in and out of season by itself.</p>
     <div id="inSeason">
       <div class="hk-field" style="margin-top:12px"><label>Game days</label><div class="chips" id="gdays"></div></div>
       <div class="hk-field" style="margin-top:12px"><label>No-training days</label><div class="chips" id="ndays"></div></div>
@@ -149,8 +187,9 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
 
   <div class="sec">Your data</div>
   <div class="hk-card">
-    <p class="note" style="margin-top:0">Everything stays on this device. Export a backup before big changes.</p>
+    <p class="note" style="margin-top:0">Everything stays on this device. The app saved a copy by itself before its last big update.</p>
     <div class="row"><button class="hk-btn hk-secondary" id="exp" type="button">Export backup</button><button class="hk-btn hk-secondary" id="imp" type="button">Import</button></div>
+    <div class="row" id="autoRow" hidden><button class="hk-btn hk-secondary" id="autoBtn" type="button"></button></div>
     <input id="impFile" type="file" accept="application/json,.json" hidden>
   </div>
 
@@ -198,9 +237,34 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
   }
   dayChips($('tdays'),P.training.days); dayChips($('gdays'),P.season.gameDays); dayChips($('ndays'),P.season.noTrainDays);
 
-  function setSeason(v){P.season.mode=v;[].forEach.call($('season').children,function(b){b.classList.toggle('on',b.dataset.v===v);});$('inSeason').style.display=v==='in'?'block':'none';}
+  function setSeason(v){P.season.mode=v;[].forEach.call($('season').children,function(b){b.classList.toggle('on',b.dataset.v===v);});$('inSeason').style.display=v==='in'||(P.season.from&&P.season.to)?'block':'none';}
   $('season').onclick=function(e){var b=e.target.closest('button');if(b){setSeason(b.dataset.v);update();}};
+  $('seF').value=P.season.from||''; $('seT').value=P.season.to||'';
   setSeason(P.season.mode);
+  ['seF','seT'].forEach(function(id){$(id).addEventListener('change',function(){
+    P.season.from=$('seF').value||null; P.season.to=$('seT').value||null; var d=H.today();
+    setSeason(P.season.from&&P.season.to?(d>=P.season.from&&d<=P.season.to?'in':'off'):P.season.mode);
+  });});
+
+  // ---- hard blocks and weekly goals ----
+  var C=P.cycle;
+  function setCycle(on){C.on=on;[].forEach.call($('cyOn').children,function(b){b.classList.toggle('on',(b.dataset.v==='1')===on);});$('cyBox').style.display=on?'block':'none';}
+  $('cyS').value=C.start||H.mondayOnOrAfter(H.addDays(H.today(),1)); $('cyH').value=C.hard; $('cyR').value=C.rest; $('cyM').value=C.minRest; $('cyU').checked=C.unloggedBad; setCycle(!!C.on);
+  $('cyOn').onclick=function(e){var b=e.target.closest('button');if(b){setCycle(b.dataset.v==='1');update();}};
+  var F=P.fifths, keepStart=P.startDate+'|'+P.startWeight;
+  function setF(on){F.on=on;[].forEach.call($('fiOn').children,function(b){b.classList.toggle('on',(b.dataset.v==='1')===on);});$('fiBox').style.display=on?'block':'none';}
+  $('fiS').value=F.start||C.start||H.mondayOnOrAfter(H.today()); $('fiN').value=String(F.parts||5); setF(!!F.on);
+  $('fiOn').onclick=function(e){var b=e.target.closest('button');if(b){setF(b.dataset.v==='1');update();}};
+  var PF=[['gym','Gym'],['food','Food'],['sprint','Sprints'],['steps','Steps']];
+  function drawPhases(){
+    P.goals.phases.sort(function(a,b){return (a.from||'').localeCompare(b.from||'');});
+    $('phases').innerHTML=P.goals.phases.length?P.goals.phases.map(function(p,i){return '<div style="border-top:'+(i?'1px solid var(--hk-border)':'0')+';padding:'+(i?'14px':'0')+' 0 14px"><div class="grid2"><div class="hk-field"><label>Phase</label><input data-i="'+i+'" data-k="name" aria-label="Phase name" value="'+String(p.name).replace(/[&<>"]/g,'')+'"></div><div class="hk-field"><label>From</label><input type="date" data-i="'+i+'" data-k="from" aria-label="Phase starts" value="'+p.from+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:8px;margin-top:10px;align-items:end">'+PF.map(function(f){return '<div class="hk-field"><label>'+f[1]+'</label><input type="number" min="0" inputmode="numeric" data-i="'+i+'" data-k="'+f[0]+'" aria-label="'+f[1]+' goal" value="'+p[f[0]]+'"></div>';}).join('')+'</div><button type="button" class="x" style="font-size:12.5px" data-x="'+i+'">Remove</button></div>';}).join(''):'<p class="note" style="margin-top:0">No weekly goals yet.</p>';
+  }
+  $('phases').addEventListener('change',function(e){var t=e.target,p=P.goals.phases[+t.dataset.i];if(!p)return;var k=t.dataset.k;if(k==='name')p.name=t.value.trim()||'Phase';else if(k==='from'){if(t.value)p.from=t.value;}else p[k]=Math.max(0,parseInt(t.value,10)||0);if(k==='from')drawPhases();});
+  $('phases').addEventListener('click',function(e){var b=e.target.closest('[data-x]');if(b){P.goals.phases.splice(+b.dataset.x,1);drawPhases();}});
+  $('phAdd').onclick=function(){var l=P.goals.phases[P.goals.phases.length-1];P.goals.phases.push({name:'New phase',from:l?H.addDays(l.from,28):$('sd').value||H.today(),gym:3,food:5,sprint:1,steps:7500});drawPhases();};
+  $('phFill').onclick=function(){if(P.goals.phases.length&&!confirm('Replace the phases below?'))return;read();P.goals.phases=H.suggestPhases(P);drawPhases();toast('Filled in. Change anything you like.');};
+  drawPhases();
 
   function drawHolds(){
     var h=P.holds.slice().sort(function(a,b){return a.from.localeCompare(b.from);});
@@ -226,6 +290,9 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
 
   // ---- read form into P ----
   function read(){
+    C.start=$('cyS').value||null; C.hard=Math.max(7,num('cyH')||28); C.rest=Math.max(1,num('cyR')||14); var mr=num('cyM'); C.minRest=Math.min(C.rest,mr==null?7:Math.max(0,mr)); C.unloggedBad=$('cyU').checked;
+    F.start=$('fiS').value||null; F.parts=+$('fiN').value||5; H.refresh(P);
+    if(P.startDate+'|'+P.startWeight!==keepStart){ P.rebases=[]; P.startGoal=null; }
     P.startWeight=num('sw'); P.startDate=$('sd').value||H.today(); P.goalWeight=num('gw'); P.goalDate=$('gd').value;
     P.sex=$('sex').value; P.age=num('age'); P.height=num('ht'); P.activity=parseFloat($('act').value);
     P.kcalOverride=num('kcalO'); P.proteinPerKg=num('ppk')||2;
@@ -243,10 +310,12 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     if(!ok){ $('rateNote').textContent='Enter start and goal weights and a goal date after the start.'; $('preview').innerHTML=''; $('targetNote').textContent=''; return; }
     var rw=H.ratePerWeek(P), pct=rw/P.startWeight*100, weeks=Math.round(H.daysBetween(P.startDate,P.goalDate)/7);
     var dir=rw>=0?'lose':'gain';
-    var txt=Math.abs(P.startWeight-P.goalWeight).toFixed(1)+' kg over '+weeks+' weeks: about '+Math.abs(rw).toFixed(2)+' kg a week to '+dir+(P.holds.length?', outside hold weeks':'')+'.';
+    var txt=Math.abs(P.startWeight-P.goalWeight).toFixed(1)+' kg over '+weeks+' weeks: about '+Math.abs(rw).toFixed(2)+' kg a week to '+dir+(P.cycle.on?' in hard weeks':P.holds.length?', outside hold weeks':'')+'.';
     if(pct>1) txt+=' <span class="warn">That\u2019s over 1% of bodyweight a week. Hard to hold and likely to cost muscle; consider a later date.</span>';
     else if(rw>0 && pct<0.2) txt+=' Gentle pace. Easy to sustain.';
     $('rateNote').innerHTML=txt;
+    var yi=H.yearInfo(P); $('fiNote').textContent=yi?yi.total+' weeks, in parts of about '+yi.parts[0].weeks+'. Check-ins: '+yi.parts.map(function(p){return H.fmtDate(p.to);}).join(', ')+'.':'';
+    var bl=H.blocks(P); $('cyNote').textContent=bl.length?bl.length+' hard blocks before your goal date. The first runs '+H.fmtDate(bl[0].from)+' to '+H.fmtDate(bl[0].to)+', then a break until '+H.fmtDate(bl[0].restTo)+'.':'';
     var t=H.targets(P,s);
     function pv(v,l){return '<div class="pv"><b>'+(v==null?'—':v)+'</b><span>'+l+'</span></div>';}
     $('preview').innerHTML=pv(t.kcal,'kcal')+pv(t.protein!=null?t.protein+'g':null,'protein')+pv(t.carbs!=null?t.carbs+'g':null,'carbs')+pv(t.fat!=null?t.fat+'g':null,'fat');
@@ -267,6 +336,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     if(!P.startWeight||!P.goalWeight||!P.goalDate||P.goalDate<=P.startDate){toast('Start, goal and a later goal date are needed');return;}
     if(first){ try{ var raw=localStorage.getItem('ft6'); if(raw) localStorage.setItem('hk_backup_pre_plan', raw); }catch(e){} }
     P.setupDone=true;
+    if(F.on&&F.start){ var yi=H.yearInfo(P); if(yi&&F.goals.length!==yi.parts.length) F.goals=H.suggestMajor(P); }
     if(!H.savePlan(P)){toast('Couldn\u2019t save. Storage may be full.');return;}
     toast('Plan saved');
     if(first) setTimeout(function(){location.href='index.html';},700);
@@ -277,6 +347,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     var blob=new Blob([H.exportAll()],{type:'application/json'}), a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='healthkick-backup-'+H.today()+'.json'; document.body.appendChild(a); a.click(); a.remove();
   };
+  var ab=H.autoBackupDate(); if(ab){ $('autoRow').hidden=false; $('autoBtn').textContent='Go back to the copy from '+H.fmtDate(ab); $('autoBtn').onclick=function(){ if(confirm('Go back to how everything was on '+H.fmtDate(ab)+'? Anything logged since then will be lost.')&&H.restoreAuto()){ toast('Restored'); setTimeout(function(){location.href='index.html';},700); } }; }
   $('imp').onclick=function(){$('impFile').click();};
   $('impFile').onchange=function(){
     var f=this.files[0]; if(!f) return;
