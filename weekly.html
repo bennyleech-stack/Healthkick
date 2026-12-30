@@ -10,7 +10,6 @@
 <meta name="apple-mobile-web-app-title" content="Weekly">
 <link rel="manifest" href="weekly-manifest.json">
 <title>Weekly Round-up · Health Kick</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="hk-design.css">
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -18,26 +17,26 @@
 :root{
   --blue:#4da6ff;
 }
-html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;width:100%}
+html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-family:var(--hk-font-body);overflow:hidden;-webkit-font-smoothing:antialiased;width:100%}
 #app{display:flex;flex-direction:column;position:fixed;inset:0;max-width:430px;margin:0 auto;width:100%}
 .hdr{padding:26px 20px 0;display:flex;align-items:flex-start;justify-content:space-between;flex-shrink:0}
-.hdr-eyebrow{font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;font-weight:700;margin-bottom:5px}
-.hdr-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1}
-.hub-link{font-size:10px;color:var(--text3);text-decoration:none;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:7px 12px;font-weight:600;white-space:nowrap}
+.hdr-eyebrow{font-size:12px;color:var(--text2);font-weight:700;margin-bottom:5px}
+.hdr-title{font-family:var(--hk-font-display);font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.hub-link{font-size:12px;color:var(--text3);text-decoration:none;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:7px 12px;font-weight:600;white-space:nowrap}
 #scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:28px}
 #scroll::-webkit-scrollbar{display:none}
-.sec{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:1.4px;padding:20px 18px 8px;font-weight:700}
+.sec{font-size:12px;color:var(--text2);padding:20px 18px 8px;font-weight:700}
 .card{margin:0 18px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;position:relative;overflow:hidden}
-.card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:0}
 .card.purple::before{background:linear-gradient(90deg,var(--purple),var(--blue))}
 .card.blue::before{background:linear-gradient(90deg,var(--blue),var(--green))}
 .ir{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ig{margin-bottom:10px}
-.ig label{display:block;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:5px}
+.ig label{display:block;font-size:12px;color:var(--text2);font-weight:700;margin-bottom:5px}
 .ig input,.ig select{width:100%;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:10px 11px;font-size:13px;font-family:inherit;outline:none}
-.ig input:focus,.ig select:focus{border-color:rgba(61,220,132,.4)}
+.ig input:focus,.ig select:focus{border-color:rgba(var(--hk-accent-rgb),.4)}
 .btn{width:100%;padding:13px;border-radius:var(--rs);border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;margin-top:4px}
-.btn.primary{background:linear-gradient(135deg,var(--purple),var(--blue));color:#08090c}
+.btn.primary{background:var(--hk-accent);color:#08090c}
 .btn.secondary{background:var(--bg3);color:var(--text);border:1px solid var(--border2)}
 .chip-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chip{padding:8px 14px;border-radius:20px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
@@ -47,8 +46,8 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
 .sess-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
 .sess-row:last-child{border-bottom:none}
 .sess-left{font-size:12.5px;color:var(--text)}
-.sess-sub{font-size:10px;color:var(--text3);margin-top:2px}
-.sess-dur{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--blue)}
+.sess-sub{font-size:12px;color:var(--text3);margin-top:2px}
+.sess-dur{font-family:var(--hk-font-mono);font-size:13px;color:var(--blue)}
 .empty{font-size:12px;color:var(--text3);padding:4px 0}
 .detail-link{display:block;text-align:center;font-size:11px;color:var(--text3);text-decoration:none;padding:16px 18px 4px}
 .detail-link b{color:var(--purple);font-weight:700}

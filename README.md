@@ -92,3 +92,9 @@ Then open http://localhost:8000.
 ## Offline
 
 `sw.js` tries the network first and falls back to the last saved copy, so new versions show straight away and the gym with no signal still works.
+
+## Look and reminders
+
+- **Kits:** colours live in `hk-design.css` under `:root` (away), `[data-kit=home]` and `[data-kit=classic]`. The choice is saved in `hk_kit`. Fonts are Saira Condensed and Plus Jakarta Sans (SIL Open Font License), served from this repo.
+- **Goal moment:** `hk-fx.js` plays once for each weekly goal scored.
+- **Reminders:** `hk-notify.js` writes the next ten days of reminders from the plan each time the app is used, and `sw.js` shows them when Android wakes it (installed app only, roughly once or twice a day). Three a day at most, 6am to 10pm. Exact times come from the calendar file. Nothing is sent to a server.
