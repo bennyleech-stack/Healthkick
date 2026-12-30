@@ -13,6 +13,7 @@
    Weights are stored in kg.
    ============================================================ */
 (function(){
+  try{ document.documentElement.dataset.kit=localStorage.getItem('hk_kit')||'away'; }catch(e){}   // before first paint
   var KEY = 'ft6';
   var KCAL_PER_KG = 7700;
   var DAY = 86400000;
@@ -493,7 +494,7 @@
   }
 
   // ---------- export / import ----------
-  var EXPORT_KEYS=['ft6','fuel1','fuelPlan','bp_weights','mobility_v1','hk_coach_notes', 'hk_train'];
+  var EXPORT_KEYS=['ft6','fuel1','fuelPlan','bp_weights','mobility_v1','hk_coach_notes','hk_train','hk_kit','hk_notify'];
   function exportAll(){
     var out={app:'healthkick', exported:new Date().toISOString(), data:{}};
     EXPORT_KEYS.forEach(function(k){ var v=localStorage.getItem(k); if(v!=null) out.data[k]=v; });
@@ -560,71 +561,88 @@
   }
   // ---------- Today card (Home) ----------
   function esc(x){ return String(x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  // The year as a pitch: your goal line to theirs, one mown stripe per part, the ball at this week.
+  function pitch(y, d){
+    var W=390,Hh=132,n=y.parts.length, tot=y.total*7, f=Math.max(0,Math.min(1,y.week?(daysBetween(y.parts[0].from,d)+1)/tot:0)), x0=24, x1=W-24, bx=x0+(x1-x0)*f, g='', acc=0;
+    y.parts.forEach(function(p,i){ var w=(x1-x0)*p.weeks/y.total, X=x0+acc; acc+=w; g+='<rect x="'+(i?X:0).toFixed(1)+'" width="'+((i?w:w+x0)+(i===n-1?x0:0)).toFixed(1)+'" height="'+Hh+'" fill="'+(i%2?'#2F9152':'#267F46')+'"/>'; });
+    g+='<rect x="'+bx.toFixed(1)+'" width="'+(W-bx).toFixed(1)+'" height="'+Hh+'" fill="#071B2E" opacity=".34"/>';
+    var L='fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6"';
+    g+='<g '+L+'><path d="M'+x0+' 10H'+x1+'V122H'+x0+'zM'+W/2+' 10V122M'+x0+' 34H'+(x0+46)+'V98H'+x0+'M'+x0+' 50H'+(x0+17)+'V82H'+x0+'M'+x1+' 34H'+(x1-46)+'V98H'+x1+'M'+x1+' 50H'+(x1-17)+'V82H'+x1+'"/><circle cx="'+W/2+'" cy="66" r="24"/></g>';
+    g+='<path d="M'+x1+' 54h14v24h-14M'+(x1+5)+' 54v24M'+(x1+9.5)+' 54v24M'+x1+' 60h14M'+x1+' 66h14M'+x1+' 72h14" fill="none" stroke="#fff" stroke-width="1.3"/>';
+    if(f>0) g+='<path d="M'+x0+' 66L'+bx.toFixed(1)+' 66" stroke="var(--hk-pitch-ball,#FFD23F)" stroke-width="4" stroke-linecap="round"/>';
+    g+='<path d="M'+(bx+13).toFixed(1)+' 66L'+(x1+6)+' 66" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>';
+    g+='<g transform="translate('+bx.toFixed(1)+' 66)"><circle r="11.5" fill="#fff" stroke="#0B1C2C" stroke-width="1.6"/><path d="M0-4.6 4.4-1.4 2.7 3.7H-2.7L-4.4-1.4zM0-11V-4.6M10.4-3.4 4.4-1.4M6.5 8.9 2.7 3.7M-6.5 8.9-2.7 3.7M-10.4-3.4-4.4-1.4" fill="#0B1C2C" stroke="#0B1C2C" stroke-width="1.4"/></g>';
+    return '<svg viewBox="0 0 '+W+' '+Hh+'" width="100%" style="display:block" role="img" aria-label="'+(y.week?'Week '+y.week+' of '+y.total:'Season not started')+', shown as a ball moving up a pitch">'+g+'</svg>';
+  }
+  // Good days in a row in the current hard block, up to yesterday.
+  function goodRun(plan, s){
+    var i=blockInfo(plan), n=0; if(!i||i.type!=='hard') return 0;
+    for(var d=addDays(today(),-1); d>=i.block.from; d=addDays(d,-1)){ var v=dayVerdict(plan,s,d); if(v==='good') n++; else if(v!=='away') break; }
+    return n;
+  }
   function renderToday(el){
     if(!el) return;
-    var s=loadState(), plan=getPlan(s);
-    var css='<style>.hkt{background:var(--hk-surface);border:1px solid var(--hk-border);border-radius:var(--hk-r-md);padding:16px;margin:12px 16px 0;color:var(--hk-text)}'
-      +'.hkt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--hk-border)}.hkt-row:first-of-type{border-top:0;padding-top:4px}'
-      +'.hkt-k{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--hk-text-3);font-weight:700;margin-bottom:3px}'
-      +'.hkt-v{font-size:15px;font-weight:700}.hkt-s{font-size:12px;color:var(--hk-text-2);margin-top:2px;line-height:1.4}'
-      +'.hkt-b{flex-shrink:0;text-decoration:none;font-size:12px;font-weight:700;color:var(--hk-accent-ink);background:var(--hk-accent);border-radius:var(--hk-r-pill);padding:8px 14px;border:0}'
-      +'.hkt-b.g{background:transparent;color:var(--hk-text);border:1px solid var(--hk-border-2)}'
-      +'.hkt-h{font-size:12px;color:var(--hk-text-2);margin-bottom:8px}.hkt-num{font-family:"JetBrains Mono",monospace}</style>';
+    var s=loadState(), plan=getPlan(s), head0=document.getElementById('hk-home-head');
+    var css='<style>.hkt{background:var(--hk-surface);border-radius:var(--hk-r-md);padding:16px;margin:12px 16px 0;color:var(--hk-text)}'
+      +'.hkt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--hk-border)}.hkt-row:first-of-type{border-top:0;padding-top:2px}.hkt-row:last-child{padding-bottom:2px}'
+      +'.hkt-k{font-size:13px;color:var(--hk-text-2);margin-bottom:2px}.hkt-v{font-size:17px;font-weight:700;line-height:1.3}.hkt-s{font-size:13px;color:var(--hk-text-2);margin-top:3px;line-height:1.45}'
+      +'.hkt-b{flex-shrink:0;text-decoration:none;font:700 13px var(--hk-font-body);color:var(--hk-accent-ink);background:var(--hk-accent);border-radius:var(--hk-r-pill);padding:0 17px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer}.hkt-b.g{background:var(--hk-surface-2);color:var(--hk-text)}'
+      +'.hkt-hero{padding:18px 0 0}.hkt-top{display:flex;align-items:center;gap:16px;padding:0 20px 14px}.hkt-no{font:800 116px/.78 var(--hk-font-display);color:var(--hk-accent);letter-spacing:-.02em;padding:6px 0 4px}.hkt-of{font:800 27px/1.05 var(--hk-font-display)}.hkt-top p{font-size:13.5px;line-height:1.5;color:var(--hk-text-2);margin-top:6px}'
+      +'.hkt-dates{display:flex;font-size:11.5px;color:var(--hk-text-2);padding:7px 24px 0}.hkt-dates span{text-align:right}'
+      +'.hkt-next{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:16px 16px 0;padding:18px 18px 18px 20px;border-radius:var(--hk-r-lg);background:var(--hk-accent);color:var(--hk-accent-ink);text-decoration:none}.hkt-next b{display:block;font:800 31px/1 var(--hk-font-display)}.hkt-next span{display:block;font-size:14px;font-weight:600;margin-top:6px;line-height:1.4}.hkt-next svg{flex-shrink:0}.hkt-next:active{transform:scale(.985)}'
+      +'.hkt-num{font:800 28px/1 var(--hk-font-display)}.hkt-m{height:9px;border-radius:5px;background:var(--hk-surface-2);overflow:hidden;margin-top:9px}.hkt-m i{display:block;height:9px;border-radius:5px;background:var(--hk-accent)}'
+      +'.hkt-goals{display:grid;gap:8px;margin-top:14px}.hkt-g{background:var(--hk-surface-2);border-radius:var(--hk-r-sm);padding:12px 4px 10px;text-align:center;font-size:12.5px;color:var(--hk-text-2);position:relative;overflow:hidden}.hkt-g b{display:block;font:800 25px/1 var(--hk-font-display);color:var(--hk-text);margin-bottom:5px}.hkt-g i{position:absolute;left:0;bottom:0;height:4px;background:var(--hk-accent)}.hkt-g.in{background:var(--hk-good);color:#06291A}.hkt-g.in b{color:#06291A}.hkt-g.in i{display:none}</style>';
     if(!plan||!plan.setupDone){
-      el.innerHTML=css+'<div class="hkt"><div class="hkt-k">Plan</div><div class="hkt-v">Set your goal</div>'
+      el.innerHTML=css+'<div class="hkt"><div class="hkt-v">Set your goal</div>'
         +'<div class="hkt-s">Start weight, goal weight and a date. Targets for food and training follow from it.</div>'
-        +'<div style="margin-top:12px"><a class="hkt-b" href="plan.html">Set up plan</a></div></div>';
+        +'<div style="margin-top:14px"><a class="hkt-b" href="plan.html">Set up plan</a></div></div>';
       return;
     }
-    var d=today(), dt=dayType(plan,d), hold=inHold(plan,d);
-    var gap=lastActivityGap(s);
-    var head = (gap!=null && gap>=3) ? 'Welcome back. Here\u2019s today.' : DOW_LONG[parse(d).getDay()]+' \u00b7 '+(dt.type!=='away'&&dayLabel(plan,d)?dayLabel(plan,d)+' \u00b7 ':'')+dt.label;
-    if(gap!=null && gap>=3) head += ' '+(dt.type!=='away'&&dayLabel(plan,d)||dt.label)+'.';
-    // training
-    var rot=rotationState(), sw=legsSwap(plan,d,rot.next);
-    var fb=floorBonus(), done=sessionsThisWeek(s);
-    var trainSub = done+' of '+fb.floor+' this week'+(done>=fb.floor?' \u00b7 floor done':'');
-    var trainV = 'Next: '+esc(rot.next);
-    if(dt.type==='game') { trainV='Game today'; trainSub='No gym. '+trainSub; }
-    else if(sw) trainSub = 'Game '+(sw.game.inDays===1?'tomorrow':'in '+sw.game.inDays+' days')+', so '+esc(sw.instead)+' instead. '+trainSub;
-    var trainBtn = dt.type==='game' ? '' : '<a class="hkt-b'+(dt.type==='train'||dt.type==='makeup'?'':' g')+'" href="blueprint.html">Train</a>';
-    var away = dt.type==='away';
-    if(away){ trainV='Floor paused'; trainSub='If there\u2019s a gym, '+esc(rot.next)+' is next. If not, 20 minutes of push-ups, split squats and a walk is plenty. Sessions still count.'; trainBtn='<a class="hkt-b g" href="blueprint.html">Train</a>'; }
-    // food
-    var t=targets(plan,s,d), e=eatenOn(s,d);
+    if(head0) head0.style.display='none';
+    var d=today(), dt=dayType(plan,d), hold=inHold(plan,d), hr=new Date().getHours(), gap=lastActivityGap(s), away=dt.type==='away';
+    var hello=gap!=null&&gap>=3?'Welcome back.':hr<12?'Good morning.':hr<17?'Good afternoon.':'Good evening.';
+    // hero
+    var yi=yearInfo(plan,d), bi=blockInfo(plan,d), run=goodRun(plan,s), line=bi&&!away?(bi.type==='hard'?'Hard day '+bi.day+' of '+bi.of+'. '+(run>1?run+' good days in a row.':bi.block.rest+' day break in the bank.'):'Break, day '+bi.day+' of '+bi.of+'. Enjoy it.'):away?'You\u2019re away, so everything eases off.':(dt.type==='game'?'Game day.':'')+(plan.cycle.on&&plan.cycle.start>d?' First hard block starts '+fmtDate(plan.cycle.start,{weekday:'long',day:'numeric',month:'long'})+'.':'');
+    var hero='<div class="hkt-hero"><div class="hkt-top">'+(yi&&!yi.over?'<div class="hkt-no"'+(yi.week?' aria-label="Week '+yi.week+'"':'')+'>'+(yi.week||yi.startsIn)+'</div>':'')+'<div><div class="hkt-of">'+(yi&&!yi.over?(yi.week?'of '+yi.total+' weeks':yi.startsIn===1?'day to kick-off':'days to kick-off'):esc(DOW_LONG[parse(d).getDay()]))+'</div><p>'+hello+' '+line+'</p></div></div>';
+    if(yi&&!yi.over) hero+=pitch(yi,d)+'<div class="hkt-dates" aria-hidden="true">'+yi.parts.map(function(p){ return '<span style="flex:'+p.weeks+'">'+fmtDate(p.to)+'</span>'; }).join('')+'</div>';
+    hero+='</div>';
+    // what to do next
+    var rot=rotationState(), sw=legsSwap(plan,d,rot.next), t=targets(plan,s,d), e=eatenOn(s,d), wg=week(plan,s), due=checkDue(plan,d);
     var kLeft=t.kcal!=null?Math.round(t.kcal-e.kcal):null, pLeft=t.protein!=null?Math.round(t.protein-e.protein):null;
-    var foodV = kLeft==null ? 'Targets need your details' : (kLeft>=0? kLeft+' kcal left':Math.abs(kLeft)+' kcal over');
-    var foodS = pLeft==null ? '<a href="plan.html" style="color:var(--hk-accent)">Add age, height and sex</a>' : (pLeft>0? pLeft+' g protein to go':'Protein done')+' \u00b7 target '+t.kcal+' kcal / '+t.protein+' g'+(hold?' (maintenance)':'');
-    if(away && t.kcal){ foodV='About '+t.kcal+' kcal'; foodS='Maintenance while away. Logging optional: a protein at each meal and go easy on drinks.'; }
-    // weight
-    var st=status(plan,s), weigh=parse(d).getDay()===plan.weighDay, wk=weekAverage(s,d);
-    var weightV = st.state==='none' ? 'No weigh-ins yet' : st.trend.toFixed(1)+' kg trend';
-    var weightS = st.state==='none' ? 'Log a weight to start the line.' : st.text+(st.staleDays>=10?' Last weigh-in '+st.staleDays+' days ago.':'');
-    if(weigh) weightS = 'Weigh-in day. '+weightS;
+    var trained=(s.workouts||[]).some(function(w){ return w.date===d&&(w.type==='strength'||w.bpSession); }), gymNeed=wg.goal?wg.goal.gym-wg.done.gym:floorBonus().floor-sessionsThisWeek(s), sess=sw?sw.instead:rot.next, n;
+    if(due!==null&&!away) n=[due?partName(plan)+' '+due+' check-in':'Take your measurements',due?'Measure up and reset your targets':'Weight, waist and a photo. Five minutes','progress.html#check'];
+    else if(dt.type==='game') n=['Game day','No gym today. Log the match afterwards','index.html#sport'];
+    else if(!trained&&!away&&gymNeed>0&&(dt.type==='train'||dt.type==='makeup')) n=['Train: '+sess,(sw?'Swapped, because there\u2019s a game coming. ':'')+(gymNeed===1?'This one scores your gym goal':gymNeed+' sessions to go this week'),'blueprint.html'];
+    else if(hr>=11&&kLeft!=null&&kLeft>250) n=[hr>=16?'Log dinner':'Log lunch',pLeft>20?'Aim for '+Math.min(pLeft,hr>=16?pLeft:60)+'g of protein':'Protein\u2019s done. '+kLeft+' kcal left','aifood.html'];
+    else if(!trained&&!away&&gymNeed>0) n=['Next up: '+sess,'Whenever you\u2019re ready','blueprint.html'];
+    else if(!e.n) n=['Log breakfast','Start the day with protein','aifood.html'];
+    else n=['Good day\u2019s work',trained?'Session done and food logged':'Food\u2019s on track. A walk would top it off','progress.html'];
+    var next='<a class="hkt-next" href="'+n[2]+'"'+(n[2]==='index.html#sport'?' onclick="if(window.openM){openM(\'m-sport\');return false}"':'')+'><div><b>'+esc(n[0])+'</b><span>'+esc(n[1])+'</span></div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>';
     // yesterday, if it still needs a call
     var y=addDays(d,-1), yb=blockInfo(plan,y), ask='';
     if(yb && yb.type==='hard' && !away && dayVerdict(plan,s,y)==='unlogged')
-      ask='<div class="hkt-row"><div><div class="hkt-k">Yesterday</div><div class="hkt-v">Was it a good day?</div><div class="hkt-s">No full day of food logged'+(plan.cycle.unloggedBad?', so it counts as bad unless you say otherwise.':'.')+'</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button type="button" class="hkt-b" data-mark="good">Good</button><button type="button" class="hkt-b g" data-mark="bad">Bad</button></div></div>';
-    var wg=week(plan,s), goals='';
-    if(wg.goal){ var bi=blockInfo(plan,d); goals='<div class="hkt-row"><div><div class="hkt-k">This week</div><div class="hkt-v">'+wg.hit+' of '+wg.count+' goals hit</div><div class="hkt-s">'+(bi?(bi.type==='hard'?'Next break: '+bi.block.rest+' days from '+fmtDate(bi.block.restFrom)+'.':'Next hard block starts '+fmtDate(addDays(bi.block.restTo,1))+'.'):(plan.cycle.on&&plan.cycle.start>d?'First hard block starts '+fmtDate(plan.cycle.start)+'.':esc(wg.phase.name)))+'</div></div><a class="hkt-b g" href="progress.html">See</a></div>'; }
-    else if(plan.cycle.on && plan.cycle.start>d) goals='<div class="hkt-row"><div><div class="hkt-k">Coming up</div><div class="hkt-v">First hard block starts '+fmtDate(plan.cycle.start,{weekday:'long',day:'numeric',month:'long'})+'</div><div class="hkt-s">Nothing counts until then.</div></div><a class="hkt-b g" href="progress.html">See</a></div>';
-    var yi=yearInfo(plan,d), year='', due=checkDue(plan,d);
-    if(yi && !yi.over){
-      year='<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span style="font:800 24px var(--hk-font-display)">'+(yi.week?'Week '+yi.week+' <span style="font-size:14px;color:var(--hk-text-2)">of '+yi.total+'</span>':yi.startsIn+' day'+(yi.startsIn===1?'':'s')+' to go')+'</span><span style="font-size:12.5px;color:var(--hk-text-2)">'+(yi.cur?partName(plan)+' '+yi.cur.n+', week '+(yi.week-yi.cur.firstWeek+1)+' of '+yi.cur.weeks:'')+'</span></div>'+yearBar(yi,d)+'</div>';
-    }
-    if(due!==null && !away) ask+='<div class="hkt-row"><div><div class="hkt-k">Check-in</div><div class="hkt-v">'+(due?partName(plan)+' '+due+' is done':'Take your starting measurements')+'</div><div class="hkt-s">'+(due?'Measure again and reset your targets.':'Weight, waist and a photo. Five minutes.')+'</div></div><a class="hkt-b" href="progress.html#check">Start</a></div>';
-    el.innerHTML=css+'<div class="hkt">'+year+'<div class="hkt-h">'+esc(head)+'</div>'+ask
-      +'<div class="hkt-row"><div><div class="hkt-k">Train</div><div class="hkt-v">'+trainV+'</div><div class="hkt-s">'+trainSub+'</div></div>'+trainBtn+'</div>'
-      +'<div class="hkt-row"><div><div class="hkt-k">Food</div><div class="hkt-v hkt-num">'+foodV+'</div><div class="hkt-s">'+foodS+'</div></div><a class="hkt-b g" href="aifood.html">Log</a></div>'
-      +'<div class="hkt-row"><div style="min-width:0"><div class="hkt-k">Weight</div><div class="hkt-v hkt-num">'+weightV+'</div><div class="hkt-s">'+weightS+'</div></div>'
-      +'<a href="progress.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">'+sparkline(plan,s,90,30)+'<span class="hkt-b g">'+(weigh?'Weigh':'View')+'</span></a></div>'
-      +goals
-      +'<div class="hkt-row" style="padding-bottom:0"><div class="hkt-s">'+(away?'Away since '+fmtDate(awayHold(plan).from)+'. The line picks up again when you\u2019re back.':'Away from home? Training and food ease off until you\u2019re back.')+'</div>'
-      +'<button class="hkt-b g" id="hktAway" type="button">'+(away?'I\u2019m back':'I\u2019m away')+'</button></div>'
-      +'</div>';
+      ask='<div class="hkt"><div class="hkt-v">Was yesterday a good day?</div><div class="hkt-s">There\u2019s no full day of food logged'+(plan.cycle.unloggedBad?', so it counts as bad unless you say otherwise.':'.')+'</div><div style="display:flex;gap:8px;margin-top:13px"><button type="button" class="hkt-b" style="flex:1" data-mark="good">Good day</button><button type="button" class="hkt-b g" style="flex:1" data-mark="bad">Bad day</button></div></div>';
+    // the week as a scoreline
+    var goals='', NM={gym:'Gym',food:'Food',sprint:'Sprints',steps:'Steps'};
+    if(wg.goal){ var ks=['gym','food','sprint','steps'].filter(function(k){ return wg.goal[k]>0; });
+      goals='<a class="hkt" href="progress.html" style="display:block;text-decoration:none"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="hkt-v">'+(wg.hit===wg.count?'Perfect week':wg.hit>=wg.count-1?'Good week':'This week')+'</span><span style="font-size:14px;color:var(--hk-text-2)">'+wg.hit+' of '+wg.count+' scored</span></div><div class="hkt-goals" style="grid-template-columns:repeat('+ks.length+',1fr)">'
+        +ks.map(function(k){ var a=wg.done[k], b=wg.goal[k], f=function(v){ return k==='steps'?Math.floor(v/1000)+'k':v; }; return '<div class="hkt-g'+(a>=b?' in':'')+'"><b>'+f(a)+'<span style="opacity:.6;font-size:17px">/'+f(b)+'</span></b>'+NM[k]+'<i style="width:'+Math.min(100,a/b*100)+'%"></i></div>'; }).join('')+'</div></a>'; }
+    // food and weight
+    var over=kLeft!=null&&kLeft<0;
+    var food=kLeft==null?'<div class="hkt-v">Food targets need your details</div><div class="hkt-s"><a href="plan.html" style="color:var(--hk-accent)">Add age, height and sex</a></div>'
+      :'<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px"><div><span class="hkt-num">'+Math.abs(kLeft).toLocaleString()+'</span><div class="hkt-s">kcal '+(over?'over':'left')+' of '+t.kcal.toLocaleString()+'</div><div class="hkt-m"><i style="width:'+Math.min(100,e.kcal/t.kcal*100)+'%;'+(over?'background:var(--hk-danger)':'')+'"></i></div></div><div><span class="hkt-num">'+Math.max(0,pLeft)+'g</span><div class="hkt-s">protein to go of '+t.protein+'g</div><div class="hkt-m"><i style="width:'+Math.min(100,e.protein/t.protein*100)+'%;background:var(--hk-good)"></i></div></div></div>'+(hold?'<div class="hkt-s" style="margin-top:12px">'+(away?'Maintenance while you\u2019re away. Logging is optional.':'Break calories: about maintenance.')+'</div>':'');
+    var st=status(plan,s), weigh=parse(d).getDay()===plan.weighDay;
+    var weightV = st.state==='none' ? 'No weigh-ins yet' : '<span class="hkt-num">'+st.trend.toFixed(1)+'</span> kg trend', weightS = (weigh?'Weigh-in day. ':'')+(st.state==='none' ? 'Log a weight to start the line.' : st.text+(st.staleDays>=10?' Last weigh-in '+st.staleDays+' days ago.':''));
+    el.innerHTML=css+hero+next+ask+goals+'<a class="hkt" href="aifood.html" style="display:block;text-decoration:none">'+food+'</a>'
+      +'<div class="hkt"><div class="hkt-row"><div style="min-width:0"><div class="hkt-v">'+weightV+'</div><div class="hkt-s">'+weightS+'</div></div><a href="progress.html" style="text-decoration:none;display:flex;align-items:center;gap:10px">'+sparkline(plan,s,84,32)+'<span class="hkt-b g">'+(weigh?'Weigh in':'View')+'</span></a></div>'
+      +'<div class="hkt-row"><div class="hkt-s" style="margin:0">'+(away?'Away since '+fmtDate(awayHold(plan).from)+'. The line picks up again when you\u2019re back.':'Going away? Training and food ease off until you\u2019re back.')+'</div><button class="hkt-b g" id="hktAway" type="button">'+(away?'I\u2019m back':'I\u2019m away')+'</button></div></div>'
+      +'<div id="hktRem"></div>';
     quickCard(el,plan,s);
     el.querySelectorAll('[data-mark]').forEach(function(b){ b.onclick=function(){ markDay(y,b.dataset.mark); renderToday(el); }; });
     var ab=el.querySelector('#hktAway'); if(ab) ab.onclick=function(){ setAway(!away); location.reload(); };
+    setTimeout(function(){ var N=window.HKNotify, r=el.querySelector('#hktRem'); if(!N||!r||N.isOn()||plan.goals.noRem||!('Notification' in window)) return;
+      r.innerHTML='<div class="hkt"><div class="hkt-v">Want a nudge?</div><div class="hkt-s">The gym the night before, food at dinner, and your Sunday score.</div><div style="display:flex;gap:8px;margin-top:13px"><a class="hkt-b" style="flex:1" href="plan.html#reminders">Set up reminders</a><button type="button" class="hkt-b g" id="hktNoRem">No thanks</button></div></div>';
+      r.querySelector('#hktNoRem').onclick=function(){ var s2=loadState(), p2=getPlan(s2); p2.goals.noRem=true; s2.plan=p2; saveState(s2); r.innerHTML=''; }; },400);
   }
 
   // Keep ft6.goals in step with the plan on every page load.
@@ -642,7 +660,7 @@
     status:status, recalcPreview:recalcPreview,
     dayType:dayType, gameWithin:gameWithin, rotationState:rotationState, legsSwap:legsSwap, sessionsThisWeek:sessionsThisWeek,
     blockStart:blockStart, floorBonus:floorBonus, eatenOn:eatenOn, lastActivityGap:lastActivityGap,
-    yearInfo:yearInfo, yearBar:yearBar, partName:partName, checkDue:checkDue, majorGoal:majorGoal, suggestMajor:suggestMajor, liftsUp:liftsUp, recalc:recalc, applyRecalc:applyRecalc,
+    yearInfo:yearInfo, yearBar:yearBar, pitch:pitch, goodRun:goodRun, partName:partName, checkDue:checkDue, majorGoal:majorGoal, suggestMajor:suggestMajor, liftsUp:liftsUp, recalc:recalc, applyRecalc:applyRecalc,
     quickSetup:quickSetup, restoreAuto:restoreAuto, autoBackupDate:autoBackupDate,
     exportAll:exportAll, importAll:importAll, sparkline:sparkline, renderToday:renderToday
   };

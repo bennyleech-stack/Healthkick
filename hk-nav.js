@@ -7,6 +7,8 @@
    Usage: <script src="hk-nav.js"></script> right before </body>.
    ============================================================ */
 (function(){
+  try{ document.documentElement.dataset.kit=localStorage.getItem('hk_kit')||'away'; }catch(e){}
+  ['hk-fx.js','hk-notify.js'].forEach(function(f){ var s=document.createElement('script'); s.src=f; s.async=false; document.body.appendChild(s); });
   var PAGE = (location.pathname.split('/').pop() || 'index.html');
 
   var TABS = [
@@ -51,7 +53,7 @@
   var sheetHtml = '<div class="hk-overlay" id="hk-more-overlay">' +
     '<div class="hk-sheet">' +
       '<div class="hk-sheet-handle"></div>' +
-      '<div style="font-family:var(--hk-font-display,\'Syne\',sans-serif);font-size:19px;font-weight:800;color:var(--hk-text);margin-bottom:14px">More</div>' +
+      '<div style="font-family:var(--hk-font-display);font-size:19px;font-weight:800;color:var(--hk-text);margin-bottom:14px">More</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">' +
         MORE_LINKS.map(function(l){
           return '<a href="'+l.href+'" style="text-decoration:none;display:block;background:var(--hk-surface-2);border:1px solid var(--hk-border);border-radius:var(--hk-r-sm);padding:14px 10px;color:var(--hk-text);font-size:12.5px;font-weight:700;min-height:44px;display:flex;align-items:center">'+l.label+'</a>';
