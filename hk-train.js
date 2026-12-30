@@ -522,6 +522,7 @@ cancelLog=function(){_cancel();keepAwake(false);if(live){if(doneCount())saveDraf
 var _today=renderToday;
 renderToday=function(){
   _today();
+  var yi=plan()&&HKPlan.yearInfo(plan()); if(yi&&yi.week&&!yi.over)$('hdr-sub').textContent='Week '+yi.week+' of '+yi.total+' · '+fd(td());
   var bi=info(); $('week-num').textContent=bi?(bi.type==='hard'?'Hard day '+bi.day:'Break'):'Week '+getWeekNum(); $('week-lbl').textContent=bi?(bi.type==='hard'?'of '+bi.of:'day '+bi.day+' of '+bi.of):isDeloadWeek(getWeekNum())?'deload':'of this block';
   $('deload-notice').innerHTML=bi?'<strong>First week of your break.</strong> Half the sets at about 80% of your usual weights. Two sessions is plenty.':'<strong>Deload week.</strong> Half the sets at about 80% of your usual weights, so you recover before the next push.';
   var name=getTodaySession(), data=getSetsForSession(name,getWeekNum()), d=draft(), h='';

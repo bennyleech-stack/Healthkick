@@ -47,8 +47,78 @@ function monthsCard(P,s){
     return '<div class="hkg-r"><div class="hkg-t"><b>'+H.fmtDate(m.from,{month:'long',year:'numeric'})+(m.from<=t&&m.to>=t?' (now)':'')+'</b><b class="'+(ok?'ok':'')+'">'+m.kg.toFixed(1)+' kg'+(ok?' ✓':'')+'</b></div>'+(m.gymGoal?'<div class="note">'+(past?m.gym+' of ':'')+m.gymGoal+' gym sessions, '+(past?m.food+' of ':'')+m.foodGoal+' food days'+(past&&m.actual!=null?'. Weight '+m.actual.toFixed(1)+' kg':'')+(m.waist?', waist '+m.waist+' cm':'')+'</div>':'')+'</div>';
   }).join('')+'<p class="note" style="margin-top:8px">Measure your waist once a month in <a href="index.html#body" style="color:var(--hk-accent)">Body</a>. Weeks count towards the month they end in.</p></div>';
 }
+/* ---------- the year in fifths ---------- */
+var TYPES={weeks:'Good weeks',gym:'Gym sessions',lifts:'Main lifts up 5%',waist:'Waist down (cm)',weight:'Hit the weight target',own:'My own goal'};
+var FIELDS=[['waist','Waist (cm)'],['chest','Chest (cm)'],['hips','Hips (cm)'],['larm','Left arm (cm)'],['rarm','Right arm (cm)'],['thigh','Thigh (cm)']];
+var editing=null, showCheck=false, saved=null;
+function field(id,l,v,ph){return '<div class="hk-field"><label for="'+id+'">'+l+'</label><input id="'+id+'" inputmode="decimal" placeholder="'+(ph==null?'':ph)+'" value="'+(v==null?'':v)+'"></div>';}
+function delta(a,b,u){if(a==null||b==null)return '';var d=+(b-a).toFixed(1);return d===0?'no change':(d>0?'up ':'down ')+Math.abs(d)+u;}
+function checkCard(P,s){
+  var due=H.checkDue(P); if(saved!==null)return resultCard(P,s,saved); if(due===null)return '';
+  var C=P.fifths.checks, k=Object.keys(C).sort().pop(), prev=k!=null?C[k]:null, lt=H.latestTrend(s), y=H.yearInfo(P), name=due?H.partName(P)+' '+due+' check-in':'Starting measurements';
+  var h='<div class="sec" id="check">'+name+'</div><div class="hk-card">';
+  if(!showCheck)return h+'<p class="note">'+(due?'Measure everything again, see what changed, and reset your targets for the next '+(y.parts[due]?y.parts[due].weeks+' weeks':'stretch')+'.':'These are what every later check-in is compared with.')+'</p><div class="row"><button type="button" class="hk-btn hk-primary" data-f="open">Start</button></div></div>';
+  h+='<p class="note">Measure first thing, before eating, tape relaxed and level. Only weight and waist are needed.</p><div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">'+field('ck_weight','Weight (kg)','',lt?lt.trend.toFixed(1):'')+FIELDS.map(function(f){return field('ck_'+f[0],f[1],'',prev&&prev[f[0]]?'was '+prev[f[0]]:'');}).join('')+'</div>'+
+    '<label style="display:flex;gap:10px;align-items:center;font-size:14px;min-height:48px;margin-top:8px"><input id="ck_photo" type="checkbox" style="width:22px;height:22px;flex-shrink:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--hk-accent)">I’ve taken a front, side and back photo</label>'+
+    '<div class="row"><button type="button" class="hk-btn hk-primary" data-f="save" data-n="'+due+'">Save check-in</button></div></div>';
+  return h;
+}
+function resultCard(P,s,n){
+  var C=P.fifths.checks, c=C[n], ks=Object.keys(C).map(Number).filter(function(k){return k<n;}).sort(function(a,b){return a-b;}), prev=ks.length?C[ks[ks.length-1]]:null, base=C[0]&&n?C[0]:null, y=H.yearInfo(P), name=n?H.partName(P)+' '+n+' results':'You’re set';
+  var h='<div class="sec" id="check">'+name+'</div><div class="hk-card">';
+  if(!n)return h+'<p class="note">Starting measurements saved: '+c.weight+' kg'+(c.waist?', waist '+c.waist+' cm':'')+'. The next check-in is '+H.fmtDate(y.parts[0].to,{weekday:'long',day:'numeric',month:'long'})+'.</p><div class="row"><button type="button" class="hk-btn hk-secondary" data-f="done">Done</button></div></div>';
+  [['weight','Weight',' kg']].concat(FIELDS.map(function(f){return [f[0],f[1].replace(' (cm)',''),' cm'];})).forEach(function(f){
+    if(!c[f[0]])return; var a=prev&&delta(prev[f[0]],c[f[0]],f[2]), b=base&&base!==prev&&delta(base[f[0]],c[f[0]],f[2]);
+    h+='<div class="hkg-r"><div class="hkg-t"><span>'+f[1]+'</span><b>'+c[f[0]]+f[2]+'</b></div>'+(a||b?'<div class="note">'+(a?a+' since last time':'')+(b?(a?', ':'')+b+' since the start':'')+'</div>':'')+'</div>';
+  });
+  var L=H.liftsUp(s,y,y.parts[n-1]).slice(0,5); if(L.length)h+='<div class="hkg-r"><b>Lifts against the '+(n>1?H.partName(P).toLowerCase()+' before':'90 days before you started')+'</b>'+L.map(function(l){return '<div class="hkg-t note"><span>'+esc(l.name)+'</span><span>'+(l.pct>=0?'+':'')+l.pct.toFixed(0)+'%</span></div>';}).join('')+'</div>';
+  var g=H.majorGoal(P,s,y.parts[n-1]); h+='<div class="hkg-r"><div class="hkg-t"><span>'+esc(g.text)+'</span><b class="'+(g.done?'ok':'')+'">'+(g.done?'Done ✓':g.now+' of '+g.target+g.unit)+'</b></div></div></div>';
+  if(n>=y.parts.length)return h+'<div class="hk-card" style="margin-top:12px"><p class="note">That’s the year. Set a new goal in <a href="plan.html" style="color:var(--hk-accent)">Plan</a> when you’re ready.</p><div class="row"><button type="button" class="hk-btn hk-secondary" data-f="done">Done</button></div></div>';
+  var r=H.recalc(P,s); h+='<div class="sec">New targets</div><div class="hk-card">';
+  if(!r)return h+'<p class="note">Add your age, height and sex in Plan to work these out.</p><div class="row"><button type="button" class="hk-btn hk-secondary" data-f="done">Done</button></div></div>';
+  var why=r.measured?'Based on what you logged and how your weight moved, you burn about '+num(r.tdee)+' kcal a day.'+(r.low?' That’s low for your size, which usually means some food or drink isn’t being logged. Fixing that will help more than eating less.':''):'There isn’t enough logging to measure what you burn, so this uses an estimate of '+num(r.tdee)+' kcal a day.';
+  h+='<div class="big">'+num(r.kcal)+'<small>kcal in hard weeks</small></div><p class="note" style="margin-top:6px">'+(r.before&&r.before!==r.kcal?'Now '+num(r.before)+'. ':'')+why+'</p><p class="note" style="margin-top:8px">'+(r.arrived?'You’ve reached your goal, so this holds you there.':r.fast?'Getting to '+P.goalWeight+' kg by '+H.fmtDate(P.goalDate)+' would now mean a cut that’s too deep, and you’d lose muscle with it. This sets your goal to '+r.goal+' kg by then instead. You can keep going after that.':'That’s '+r.perWeek.toFixed(2)+' kg a week in hard weeks to reach '+P.goalWeight+' kg by '+H.fmtDate(P.goalDate)+', starting from your '+r.trend.toFixed(1)+' kg trend.')+'</p><div class="row"><button type="button" class="hk-btn hk-primary" data-f="apply">Use new targets</button><button type="button" class="hk-btn hk-secondary" data-f="done">Keep current</button></div></div>';
+  return h;
+}
+function yearCard(P,s){
+  var y=H.yearInfo(P), t=H.today(); if(!y)return ''; var nm=H.partName(P);
+  return '<div class="sec">'+(y.over?'Your year':y.week?'Week '+y.week+' of '+y.total:y.startsIn+' day'+(y.startsIn===1?'':'s')+' to go')+'</div><div class="hk-card">'+H.yearBar(y,t)+'<div style="height:12px"></div>'+y.parts.map(function(p){
+    var g=H.majorGoal(P,s,p), started=p.from<=t, cur=y.cur&&y.cur.n===p.n, c=P.fifths.checks[p.n], h='<div class="hkg-r"><div class="hkg-t"><b>'+nm+' '+p.n+(cur?' (now)':'')+'</b><span class="note">'+H.fmtDate(p.from)+' to '+H.fmtDate(p.to)+'</span></div>';
+    h+='<div class="hkg-t" style="margin-top:6px"><span>'+esc(g.text)+'</span><b class="'+(g.done?'ok':'')+'" style="white-space:nowrap">'+(g.done?'✓':started&&g.type!=='own'?g.now+' of '+g.target+g.unit:'')+'</b></div>'+(cur?'<div class="hkg-b"><i style="width:'+g.pct+'%"></i></div>':'');
+    h+='<div class="hkg-t note" style="margin-top:4px"><span>'+(c?'Checked in at '+c.weight+' kg':'Weight target '+(H.targetOn(P,p.to)).toFixed(1)+' kg')+'</span>'+(p.to>=t?'<button type="button" data-f="edit" data-n="'+p.n+'" style="background:none;border:0;color:var(--hk-accent);font:600 13px \'Plus Jakarta Sans\',sans-serif;min-height:44px;padding:0 0 0 14px;cursor:pointer">Change goal</button>':'')+'</div>';
+    if(g.type==='own'&&started&&!g.done)h+='<div class="row" style="margin-top:0"><button type="button" class="hk-btn hk-secondary" data-f="own" data-n="'+p.n+'">Mark as done</button></div>';
+    if(editing===p.n){var e=P.fifths.goals[p.n-1]||{type:'weeks'};h+='<div class="hk-field" style="margin-top:8px"><label for="mgT">Major goal</label><select id="mgT">'+Object.keys(TYPES).map(function(k){return '<option value="'+k+'"'+(k===e.type?' selected':'')+'>'+TYPES[k]+'</option>';}).join('')+'</select></div><div class="hk-field" id="mgNb" style="margin-top:10px"><label for="mgN">How many</label><input id="mgN" inputmode="decimal" value="'+(e.target||'')+'"></div><div class="hk-field" id="mgXb" style="margin-top:10px"><label for="mgX">Your goal</label><input id="mgX" maxlength="80" value="'+esc(e.text||'')+'"></div><div class="row"><button type="button" class="hk-btn hk-primary" data-f="keep" data-n="'+p.n+'">Save</button><button type="button" class="hk-btn hk-secondary" data-f="cancel">Cancel</button></div>';}
+    return h+'</div>';
+  }).join('')+'</div>';
+}
+function bindFifths(P,s,again){
+  function show(){var t=$('mgT');if(!t)return;$('mgNb').style.display=/weeks|gym|lifts|waist/.test(t.value)?'block':'none';$('mgXb').style.display=t.value==='own'?'block':'none';} show(); if($('mgT'))$('mgT').onchange=show;
+  function act(e){
+    var b=e.target.closest('[data-f]'); if(!b)return; var f=b.dataset.f,n=+b.dataset.n,s2=H.loadState(),p=H.getPlan(s2),v;
+    if(f==='open'){showCheck=true;again();$('check').scrollIntoView();return;}
+    if(f==='edit'){editing=editing===n?null:n;again();return;} if(f==='cancel'){editing=null;again();return;}
+    if(f==='done'){saved=null;again();return;}
+    if(f==='apply'){H.applyRecalc();saved=null;again();document.getElementById('scroll').scrollTop=0;return;}
+    if(f==='own'){p.fifths.goals[n-1].done=true;H.savePlan(p);again();return;}
+    if(f==='keep'){
+      v=$('mgT').value; var g={type:v}, q=parseFloat($('mgN').value); if(/weeks|gym|lifts|waist/.test(v)){if(!(q>0)){$('mgN').focus();return;}g.target=v==='waist'?q:Math.round(q);} if(v==='own'){g.text=$('mgX').value.trim();if(!g.text){$('mgX').focus();return;}}
+      while(p.fifths.goals.length<n-1)p.fifths.goals.push({type:'weeks',target:7}); p.fifths.goals[n-1]=g;editing=null;H.savePlan(p);again();return;
+    }
+    if(f==='save'){
+      function val(k){var x=parseFloat(String($('ck_'+k).value).replace(',','.'));return isFinite(x)&&x>0?+x.toFixed(1):null;}
+      var w=val('weight'), c={date:H.today(),photo:$('ck_photo').checked}, m={date:H.today()};
+      if(!w||w<25||w>350){$('ck_weight').focus();return;} if(!val('waist')){$('ck_waist').focus();return;}
+      c.weight=w; FIELDS.forEach(function(x){var z=val(x[0]);if(z){c[x[0]]=z;m[x[0]]=z;}});
+      s2.bodyweight=(s2.bodyweight||[]);s2.bodyweight.unshift({id:Date.now(),weight:w,date:H.today(),notes:'Check-in'});
+      s2.measurements=(s2.measurements||[]).filter(function(x){return x.date!==m.date;}).concat([Object.assign({},(s2.measurements||[]).filter(function(x){return x.date===m.date;})[0]||{},m)]);
+      p.fifths.checks[n]=c; if(n===0&&H.today()<=H.addDays(p.fifths.start,6)&&!p.rebases.length)p.startWeight=w;   // the real starting weight
+      H.refresh(p);s2.plan=p;H.applyTargets(s2);H.saveState(s2);saved=n;showCheck=false;again();$('check').scrollIntoView();
+    }
+  }
+  $('gCheck').onclick=act;$('gYear').onclick=act;
+}
 function render(P,s,again){
-  css();
+  css(); $('gCheck').innerHTML=checkCard(P,s); $('gYear').innerHTML=yearCard(P,s); bindFifths(P,s,again);
   $('gWeek').innerHTML=weekCard(P,s); $('gBlock').innerHTML=blockCard(P,s); $('gMonths').innerHTML=monthsCard(P,s);
   var st=$('hkgSteps'); if(st)st.onchange=function(){
     var s2=H.loadState(),p=H.getPlan(s2),n=parseInt(String(st.value).replace(/\D/g,''),10); p.goals.steps[H.mondayOf(H.today())]=n>0?Math.min(n,100000):0; H.savePlan(p); again();

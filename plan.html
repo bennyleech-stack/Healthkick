@@ -124,6 +124,16 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     </div>
   </div>
 
+  <div class="sec">Year in parts</div>
+  <div class="hk-card">
+    <div class="seg" id="fiOn"><button type="button" data-v="0">Off</button><button type="button" data-v="1">On</button></div>
+    <div id="fiBox"><div class="grid2" style="margin-top:12px">
+      <div class="hk-field"><label for="fiS">Week 1 starts</label><input id="fiS" type="date"></div>
+      <div class="hk-field"><label for="fiN">Parts</label><select id="fiN"><option value="2">Halves</option><option value="3">Thirds</option><option value="4">Quarters</option><option value="5">Fifths</option><option value="6">Sixths</option></select></div>
+    </div><p class="note" id="fiNote"></p></div>
+    <p class="hint">Counts the weeks to your goal date. Each part has one major goal and ends with a check-in, where you measure again and reset your targets. Change the goals on Progress.</p>
+  </div>
+
   <div class="sec">Weekly goals</div>
   <div class="hk-card">
     <div id="phases"></div>
@@ -241,6 +251,10 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
   function setCycle(on){C.on=on;[].forEach.call($('cyOn').children,function(b){b.classList.toggle('on',(b.dataset.v==='1')===on);});$('cyBox').style.display=on?'block':'none';}
   $('cyS').value=C.start||H.mondayOnOrAfter(H.addDays(H.today(),1)); $('cyH').value=C.hard; $('cyR').value=C.rest; $('cyM').value=C.minRest; $('cyU').checked=C.unloggedBad; setCycle(!!C.on);
   $('cyOn').onclick=function(e){var b=e.target.closest('button');if(b){setCycle(b.dataset.v==='1');update();}};
+  var F=P.fifths, keepStart=P.startDate+'|'+P.startWeight;
+  function setF(on){F.on=on;[].forEach.call($('fiOn').children,function(b){b.classList.toggle('on',(b.dataset.v==='1')===on);});$('fiBox').style.display=on?'block':'none';}
+  $('fiS').value=F.start||C.start||H.mondayOnOrAfter(H.today()); $('fiN').value=String(F.parts||5); setF(!!F.on);
+  $('fiOn').onclick=function(e){var b=e.target.closest('button');if(b){setF(b.dataset.v==='1');update();}};
   var PF=[['gym','Gym'],['food','Food'],['sprint','Sprints'],['steps','Steps']];
   function drawPhases(){
     P.goals.phases.sort(function(a,b){return (a.from||'').localeCompare(b.from||'');});
@@ -276,7 +290,9 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
 
   // ---- read form into P ----
   function read(){
-    C.start=$('cyS').value||null; C.hard=Math.max(7,num('cyH')||28); C.rest=Math.max(1,num('cyR')||14); var mr=num('cyM'); C.minRest=Math.min(C.rest,mr==null?7:Math.max(0,mr)); C.unloggedBad=$('cyU').checked; H.refresh(P);
+    C.start=$('cyS').value||null; C.hard=Math.max(7,num('cyH')||28); C.rest=Math.max(1,num('cyR')||14); var mr=num('cyM'); C.minRest=Math.min(C.rest,mr==null?7:Math.max(0,mr)); C.unloggedBad=$('cyU').checked;
+    F.start=$('fiS').value||null; F.parts=+$('fiN').value||5; H.refresh(P);
+    if(P.startDate+'|'+P.startWeight!==keepStart){ P.rebases=[]; P.startGoal=null; }
     P.startWeight=num('sw'); P.startDate=$('sd').value||H.today(); P.goalWeight=num('gw'); P.goalDate=$('gd').value;
     P.sex=$('sex').value; P.age=num('age'); P.height=num('ht'); P.activity=parseFloat($('act').value);
     P.kcalOverride=num('kcalO'); P.proteinPerKg=num('ppk')||2;
@@ -298,6 +314,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     if(pct>1) txt+=' <span class="warn">That\u2019s over 1% of bodyweight a week. Hard to hold and likely to cost muscle; consider a later date.</span>';
     else if(rw>0 && pct<0.2) txt+=' Gentle pace. Easy to sustain.';
     $('rateNote').innerHTML=txt;
+    var yi=H.yearInfo(P); $('fiNote').textContent=yi?yi.total+' weeks, in parts of about '+yi.parts[0].weeks+'. Check-ins: '+yi.parts.map(function(p){return H.fmtDate(p.to);}).join(', ')+'.':'';
     var bl=H.blocks(P); $('cyNote').textContent=bl.length?bl.length+' hard blocks before your goal date. The first runs '+H.fmtDate(bl[0].from)+' to '+H.fmtDate(bl[0].to)+', then a break until '+H.fmtDate(bl[0].restTo)+'.':'';
     var t=H.targets(P,s);
     function pv(v,l){return '<div class="pv"><b>'+(v==null?'—':v)+'</b><span>'+l+'</span></div>';}
@@ -319,6 +336,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     if(!P.startWeight||!P.goalWeight||!P.goalDate||P.goalDate<=P.startDate){toast('Start, goal and a later goal date are needed');return;}
     if(first){ try{ var raw=localStorage.getItem('ft6'); if(raw) localStorage.setItem('hk_backup_pre_plan', raw); }catch(e){} }
     P.setupDone=true;
+    if(F.on&&F.start){ var yi=H.yearInfo(P); if(yi&&F.goals.length!==yi.parts.length) F.goals=H.suggestMajor(P); }
     if(!H.savePlan(P)){toast('Couldn\u2019t save. Storage may be full.');return;}
     toast('Plan saved');
     if(first) setTimeout(function(){location.href='index.html';},700);

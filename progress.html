@@ -90,7 +90,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     // planned line
     g+='<path d="'+line.map(function(p,i){return (i?'L':'M')+X(p.date).toFixed(1)+','+Y(p.kg).toFixed(1);}).join(' ')+'" fill="none" stroke="var(--hk-text-3)" stroke-width="1.5" stroke-dasharray="4 4"/>';
     // checkpoints
-    H.checkpoints(P).forEach(function(c){ g+='<circle cx="'+X(c.date).toFixed(1)+'" cy="'+Y(c.kg).toFixed(1)+'" r="3" fill="var(--hk-bg)" stroke="var(--hk-text-3)" stroke-width="1.5"/>'; });
+    (H.yearInfo(P)?H.yearInfo(P).parts.map(function(p){return {date:p.to,kg:H.targetOn(P,p.to)};}):H.checkpoints(P)).forEach(function(c){ g+='<circle cx="'+X(c.date).toFixed(1)+'" cy="'+Y(c.kg).toFixed(1)+'" r="3" fill="var(--hk-bg)" stroke="var(--hk-text-3)" stroke-width="1.5"/>'; });
     // entries + trend
     series.forEach(function(p){ if(p.date>=from) g+='<circle cx="'+X(p.date).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="1.8" fill="var(--hk-text-3)"/>'; });
     var tr=series.filter(function(p){return p.date>=from;});
@@ -107,7 +107,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     var left=st.trend!=null? st.trend-P.goalWeight : null;
     var weeksLeft=Math.max(0,Math.round(H.daysBetween(H.today(),P.goalDate)/7));
     var h='';
-    h+='<div id="gWeek"></div><div id="gBlock"></div>';
+    h+='<div id="gCheck"></div><div id="gYear"></div><div id="gWeek"></div><div id="gBlock"></div>';
     // status
     h+='<div class="sec">Where you are</div><div class="hk-card">';
     if(st.state==='none') h+='<p class="empty">No weigh-ins yet. Log one below.</p>';
@@ -181,6 +181,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     };
   }
   render();
+  if(location.hash==='#check'&&$('check')) $('check').scrollIntoView();
 })();
 </script>
 <script src="hk-nav.js"></script>

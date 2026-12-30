@@ -12,6 +12,7 @@ Open `index.html`. The Today card asks you to set up a plan (`plan.html`):
 - **Sport season:** off-season or in season, game days and no-training days. In season, the training app won't serve Legs within two days of a game.
 - **Hold weeks:** holidays and trips. Target is maintenance on those days, and the line is spread over the remaining days so the goal date doesn't move.
 - **Hard blocks and breaks (optional):** for example 28 hard days then 14 off. Each bad day in a hard block takes a day off the next break, down to a minimum. Breaks are maintenance and work like hold weeks, so the goal date stays put.
+- **Year in parts (optional):** a week counter to the goal date, split into fifths (or 2 to 6 parts). Each part has one major goal and ends with a check-in: measure again, compare, and choose whether to use recalculated targets. Restarts of the line are kept in `plan.rebases`, so past targets stay as they were.
 - **Weekly goals:** gym sessions, food days, sprints and steps, by phase.
 - **Weekly check-in day** and **household names** (for the adult plates in Fuel's set menus).
 
