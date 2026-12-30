@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="hk-design.css">
 <script src="hk-plan.js"></script>
+<script src="hk-goals.js"></script>
 <style>
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{position:fixed;inset:0;background:var(--hk-bg);color:var(--hk-text);font-family:'Plus Jakarta Sans',sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -79,7 +80,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     function Y(v){return T+(hi-v)/(hi-lo)*(Hh-T-B);}
     var g='';
     // hold weeks
-    (P.holds||[]).forEach(function(h){ var ht=H.holdTo(h); if(ht<from||h.from>to) return; var a=X(h.from<from?from:h.from), b=X(ht>to?to:ht); g+='<rect x="'+a.toFixed(1)+'" y="'+T+'" width="'+Math.max(2,b-a).toFixed(1)+'" height="'+(Hh-T-B)+'" fill="var(--hk-surface-2)"/>'; });
+    (P.holds||[]).concat(H.blocks(P).map(function(b){return {from:b.restFrom,to:b.restTo};})).forEach(function(h){ var ht=H.holdTo(h); if(ht<from||h.from>to) return; var a=X(h.from<from?from:h.from), b=X(ht>to?to:ht); g+='<rect x="'+a.toFixed(1)+'" y="'+T+'" width="'+Math.max(2,b-a).toFixed(1)+'" height="'+(Hh-T-B)+'" fill="var(--hk-surface-2)"/>'; });
     // grid
     var step=Math.max(1,Math.round((hi-lo)/4));
     for(var v=Math.ceil(lo);v<=hi;v+=step){ var y=Y(v).toFixed(1); g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--hk-border)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(+y+3)+'" text-anchor="end" font-size="9" fill="var(--hk-text-3)" font-family="JetBrains Mono,monospace">'+v+'</text>'; }
@@ -106,6 +107,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     var left=st.trend!=null? st.trend-P.goalWeight : null;
     var weeksLeft=Math.max(0,Math.round(H.daysBetween(H.today(),P.goalDate)/7));
     var h='';
+    h+='<div id="gWeek"></div><div id="gBlock"></div>';
     // status
     h+='<div class="sec">Where you are</div><div class="hk-card">';
     if(st.state==='none') h+='<p class="empty">No weigh-ins yet. Log one below.</p>';
@@ -113,7 +115,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
       h+='<div class="big">'+f1(st.trend)+'<small>kg trend</small></div><div class="sub">'+esc(st.text)+' Line says '+f1(st.target)+' kg for '+H.fmtDate(st.date)+'.'+(st.staleDays>=10?' Last weigh-in was '+st.staleDays+' days ago.':'')+'</div>';
       h+='<div class="kv"><div><b>'+(wk!=null?f1(wk):'—')+'</b><span>7-day avg</span></div><div><b>'+(wk!=null&&wkPrev!=null?(wk-wkPrev>0?'+':'')+f1(wk-wkPrev):'—')+'</b><span>vs last wk</span></div><div><b>'+(left!=null?f1(Math.max(0,left)):'—')+'</b><span>kg to go</span></div></div>';
     }
-    h+=chart(P,s)+'<div class="legend"><span><i></i>Trend</span><span><i class="d"></i>Plan</span>'+(P.holds.length?'<span>Shaded: hold weeks and away</span>':'')+'</div></div>';
+    h+=chart(P,s)+'<div class="legend"><span><i></i>Trend</span><span><i class="d"></i>Plan</span>'+(P.cycle.on?'<span>Shaded: breaks</span>':P.holds.length?'<span>Shaded: hold weeks and away</span>':'')+'</div></div>';
 
     // drift
     if(st.drift){
@@ -148,15 +150,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     }
     h+='</div>';
 
-    // checkpoints
-    var trendSeries=H.trend(s);
-    h+='<div class="sec">Checkpoints</div><div class="hk-card">';
-    H.checkpoints(P).forEach(function(c,i){
-      var at=c.date<=H.today()?H.trendAt(trendSeries,c.date):null;
-      var res= at==null ? '' : (at<=c.kg+0.5?' <span class="ok">· '+f1(at)+'</span>':' · '+f1(at));
-      h+='<div class="cp"><span>'+(i===3?'Goal':'Q'+(i+1))+' · '+H.fmtDate(c.date,{day:'numeric',month:'short',year:'numeric'})+'</span><span class="m">'+f1(c.kg)+' kg'+res+'</span></div>';
-    });
-    h+='<p class="note" style="margin-top:8px">'+weeksLeft+' weeks to the goal date. <a href="plan.html" style="color:var(--hk-accent)">Edit plan</a></p></div>';
+    h+='<div id="gMonths"></div><p class="note" style="margin:8px 2px 0">'+weeksLeft+' weeks to the goal date. <a href="plan.html" style="color:var(--hk-accent)">Edit plan</a></p>';
 
     // entries
     var ents=(s.bodyweight||[]).slice().sort(function(a,c){return (c.date||'').localeCompare(a.date||'');}).slice(0,12);
@@ -164,7 +158,7 @@ h1{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-
     h+=ents.length?ents.map(function(e){return '<div class="ent"><span>'+H.fmtDate(e.date,{weekday:'short',day:'numeric',month:'short'})+'</span><span style="display:flex;align-items:center"><span class="m" style="font-family:JetBrains Mono,monospace">'+f1(e.weight)+'</span><button class="x" data-id="'+esc(e.id)+'" aria-label="Delete">×</button></span></div>';}).join(''):'<p class="empty" style="padding:12px 0">None yet.</p>';
     h+='</div>';
 
-    el.innerHTML=h; bindLog();
+    el.innerHTML=h; bindLog(); HKGoals.render(P,s,render);
     if($('recalc')) $('recalc').onclick=function(){ var rc=H.recalcPreview(P,s); rc.plan.setupDone=true; H.savePlan(rc.plan); toast('Line restarted from today'); render(); };
     $('rvSave').onclick=function(){
       var note=$('rvNote').value.trim(); P.reviews=(P.reviews||[]).filter(function(r){return r.weekOf!==b;});

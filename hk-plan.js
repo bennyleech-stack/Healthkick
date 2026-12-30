@@ -44,10 +44,13 @@
       proteinPerKg:2.0, kcalOverride:null, proteinOverride:null, tdeeOverride:null,
       holds:[],                       // [{from,to,label}]
       training:{ days:[1,3,5], makeUp:6, floor:3, bonus:4, blockStart:null },
-      season:{ mode:'off', gameDays:[], noTrainDays:[], noTrainLabel:'No training' },
+      season:{ mode:'off', from:null, to:null, gameDays:[], noTrainDays:[], noTrainLabel:'No training' },
       weighDay:0,
       household:{ adult1:'Adult 1', adult2:'Adult 2' },
-      reviews:[]                      // [{weekOf, avg, note}]
+      reviews:[],                     // [{weekOf, avg, note}]
+      // Hard blocks and breaks. A bad day in a hard block takes a day off the next break.
+      cycle:{ on:false, start:null, hard:28, rest:14, minRest:7, unloggedBad:true, marks:{}, limits:{} },
+      goals:{ phases:[], steps:{} }   // phases: [{name, from, gym, food, sprint, steps}], steps: {monday: average}
     };
   }
   function merge(base, over){
@@ -59,7 +62,12 @@
     });
     return base;
   }
-  function getPlan(s){ s=s||loadState(); if(!s.plan) return null; return merge(defaults(), s.plan); }
+  function getPlan(s){
+    s=s||loadState(); if(!s.plan) return null;
+    var p=merge(defaults(), s.plan), se=p.season;
+    if(se.from && se.to) se.mode = today()>=se.from && today()<=se.to ? 'in' : 'off';   // season dates switch it by themselves
+    return p;
+  }
   function savePlan(plan){
     var s=loadState();
     s.plan=plan;
@@ -70,9 +78,102 @@
   // ---------- holds and the line ----------
   // An open hold (Away mode switched on) runs from its start up to today.
   function holdTo(h){ return h.open ? (h.to && h.to>today() ? h.to : today()) : h.to; }
-  function inHold(plan, d){
+  function inHold(plan, d){ return manualHold(plan,d) || inBreak(plan,d); }
+  function manualHold(plan, d){
     return (plan.holds||[]).some(function(h){ var to=holdTo(h); return h.from && to && d>=h.from && d<=to; });
   }
+
+  // ---------- hard blocks and breaks ----------
+  // How one day of a hard block went: good, bad, unlogged, away or open (not over yet).
+  // Marks set by hand win. The calorie limit is the one that applied on the day.
+  function dayVerdict(plan, s, d){
+    var c=plan.cycle;
+    if(c.marks[d]) return c.marks[d];
+    if(manualHold(plan,d)) return 'away';
+    if(d>=today()) return 'open';
+    var limit=c.limits[d] || plan.kcalOverride || (s.goals&&s.goals.calories) || null, e=eatenOn(s,d);
+    if(limit && e.kcal>limit*1.1) return 'bad';
+    if(e.n && (!limit || e.kcal>=limit*0.5)) return 'good';   // half a day of logging doesn't count as a day
+    return 'unlogged';
+  }
+  function costsADay(plan, v){ return v==='bad' || (v==='unlogged' && plan.cycle.unloggedBad); }
+  var blockCache=new WeakMap();
+  function refresh(plan){ blockCache.delete(plan); }
+  function blocks(plan){
+    var c=plan.cycle; if(!c||!c.on||!c.start) return [];
+    if(blockCache.has(plan)) return blockCache.get(plan);
+    var s=loadState(), out=[], h=c.start, hard=Math.max(7,c.hard||28), rest=Math.max(1,c.rest||14), min=Math.min(rest,Math.max(0,c.minRest==null?7:c.minRest)), guard=0;
+    while(h<=plan.goalDate && guard++<60){
+      var end=addDays(h,hard-1), bad=0;
+      for(var d=h; d<=end && d<=today(); d=addDays(d,1)) if(costsADay(plan,dayVerdict(plan,s,d))) bad++;
+      var len=Math.max(min, rest-bad);
+      out.push({n:out.length+1, from:h, to:end, hard:hard, bad:bad, rest:len, restFrom:addDays(end,1), restTo:addDays(end,len)});
+      h=addDays(end,len+1);
+    }
+    blockCache.set(plan,out); return out;
+  }
+  function inBreak(plan, d){ return blocks(plan).some(function(b){ return d>=b.restFrom && d<=b.restTo; }); }
+  function blockInfo(plan, d){
+    d=d||today(); var b=blocks(plan).filter(function(x){ return d>=x.from && d<=x.restTo; })[0]; if(!b) return null;
+    var hard=d<=b.to; return {type:hard?'hard':'break', day:daysBetween(hard?b.from:b.restFrom,d)+1, of:hard?b.hard:b.rest, block:b};
+  }
+  function markDay(d, v){
+    var s=loadState(), plan=getPlan(s); if(!plan) return false;
+    if(v) plan.cycle.marks[d]=v; else delete plan.cycle.marks[d];
+    s.plan=plan; applyTargets(s); return saveState(s);
+  }
+  function dayLabel(plan, d){
+    var i=blockInfo(plan,d);
+    if(manualHold(plan,d)) return 'Hold week';
+    if(i) return i.type==='hard' ? 'Hard day '+i.day+' of '+i.of : 'Break, day '+i.day+' of '+i.of;
+    return '';
+  }
+
+  // ---------- weekly and monthly goals ----------
+  function phaseOn(plan, d){
+    var a=(plan.goals.phases||[]).filter(function(p){ return p.from && p.from<=d; }).sort(function(x,y){ return x.from.localeCompare(y.from); });
+    return a[a.length-1]||null;
+  }
+  function week(plan, s, d){
+    var mon=mondayOf(d||today()), sun=addDays(mon,6), ph=phaseOn(plan,addDays(mon,3)), hard=0, i, x;
+    for(i=0;i<7;i++) if(!inHold(plan,addDays(mon,i))) hard++;
+    function days(list, ok){ var o={}; (list||[]).forEach(function(w){ if(w.date>=mon && w.date<=sun && ok(w)) o[w.date]=1; }); return o; }
+    var run=days(s.cardio, function(w){ return w.zone==='interval' || /sprint/i.test(w.notes||''); }), game=days(s.sports, function(w){ return /football|soccer|futsal|five-a-side/i.test(w.sport||''); });
+    Object.keys(game).forEach(function(k){ run[k]=1; });
+    var food=0, t=targets(plan,s,d);
+    for(i=0;i<7;i++){ x=addDays(mon,i); var e=eatenOn(s,x), lim=plan.cycle.limits[x]||t.kcal; if(x<=today() && e.n && lim && e.protein>=t.protein*0.97 && e.kcal<=lim*1.03 && e.kcal>=lim*0.5) food++; }
+    var done={ gym:Object.keys(days(s.workouts,function(w){ return w.type==='strength'||w.bpSession; })).length, food:food, sprint:Object.keys(run).length, steps:plan.goals.steps[mon]||0 };
+    // Mostly a break week: tick over with two gym sessions and one easy run, no food goal.
+    var easy=hard<4, goal=ph?{ gym:easy?Math.min(2,ph.gym):ph.gym, food:easy?0:Math.max(1,Math.round(ph.food*hard/7)), sprint:ph.sprint, steps:ph.steps }:null;
+    var out={from:mon, to:sun, phase:ph, easy:easy, goal:goal, done:done, hit:0, count:0};
+    if(goal) ['gym','food','sprint','steps'].forEach(function(k){ if(goal[k]>0){ out.count++; if(done[k]>=goal[k]) out.hit++; } });
+    return out;
+  }
+  function months(plan, s){
+    var out=[], d=plan.startDate.slice(0,7)+'-01', series=trend(s), guard=0;
+    if(plan.cycle.on && plan.cycle.start && plan.cycle.start.slice(0,7)>d.slice(0,7)) d=plan.cycle.start.slice(0,7)+'-01';
+    while(d<=plan.goalDate && guard++<36){
+      var n=parse(d); n.setMonth(n.getMonth()+1); var next=ymd(n), end=addDays(next,-1); if(end>plan.goalDate) end=plan.goalDate;
+      var m={from:d, to:end, kg:targetOn(plan,end), gym:0, gymGoal:0, food:0, foodGoal:0, actual:null, waist:null};
+      for(var w=mondayOf(d); w<=end; w=addDays(w,7)){                 // a week belongs to the month its Sunday is in
+        var su=addDays(w,6); if(su<d||su>=next) continue; if(plan.cycle.on && su<plan.cycle.start) continue;
+        var k=week(plan,s,w); if(k.goal){ m.gymGoal+=k.goal.gym; m.foodGoal+=k.goal.food; m.gym+=k.done.gym; m.food+=k.done.food; }
+      }
+      var last=series.filter(function(p){ return p.date>=m.from && p.date<=m.to; }).pop(); if(last) m.actual=last.trend;
+      var ws=(s.measurements||[]).filter(function(x){ return x.waist>0 && x.date>=m.from && x.date<=m.to; }).sort(function(a,b){ return a.date.localeCompare(b.date); }).pop(); if(ws) m.waist=ws.waist;
+      out.push(m); d=next;
+    }
+    return out;
+  }
+  // Starting set of phases from the plan's start and season dates. Everything is editable after.
+  function suggestPhases(plan){
+    var st=(plan.cycle.on&&plan.cycle.start)||plan.startDate, a=[{name:'Build the habit', from:st, gym:3, food:4, sprint:1, steps:7000}], se=plan.season, nx=addDays(st,28);
+    var has=se.from && se.to && se.to>st;
+    a.push({name:has&&se.from>nx?'Pre-season':'Keep it going', from:nx, gym:3, food:5, sprint:1, steps:7500});
+    if(has){ if(se.from>st) a.push({name:'In season', from:mondayOf(se.from), gym:2, food:5, sprint:1, steps:7500}); if(se.to<plan.goalDate) a.push({name:'Off-season', from:mondayOnOrAfter(addDays(se.to,1)), gym:3, food:5, sprint:1, steps:8000}); }
+    return a.filter(function(p){ return p.from<=plan.goalDate; }).sort(function(x,y){ return x.from.localeCompare(y.from); });
+  }
+
   function awayHold(plan){ return (plan.holds||[]).filter(function(h){ return h.open; })[0] || null; }
   function isAway(plan){ plan=plan||getPlan(); return !!(plan && awayHold(plan)); }
   // Away from home: maintenance calories, training floor paused, logging optional.
@@ -194,6 +295,8 @@
     function set(k,v){ if(v!=null && g[k]!==v){ g[k]=v; changed=true; } }
     set('calories',t.kcal); set('protein',t.protein); set('carbs',t.carbs); set('fat',t.fat); set('fibre',t.fibre);
     set('bodyweight',plan.goalWeight);
+    var bi=blockInfo(plan), d=today();   // remember the limit that applied today, so later changes don't rewrite past days
+    if(bi && bi.type==='hard' && t.kcal && s.plan.cycle && plan.cycle.limits[d]!==t.kcal){ (s.plan.cycle.limits=s.plan.cycle.limits||{})[d]=t.kcal; changed=true; }
     return changed;
   }
 
@@ -255,18 +358,20 @@
     for(var i=0;i<=n;i++){ var x=addDays(d,i); if(se.gameDays.indexOf(parse(x).getDay())>-1) return {date:x, inDays:i}; }
     return null;
   }
+  // The training page saves its current split's session names in hk_train.
+  function rotationOrder(){ var t=loadJSON('hk_train'); return t && t.rotation && t.rotation.length ? t.rotation : ROTATION; }
   function rotationState(){
-    var w=loadJSON('bp_weights')||{}, m=w._meta||{};
-    var pos=(m.rotationPosition||0)%ROTATION.length;
+    var w=loadJSON('bp_weights')||{}, m=w._meta||{}, order=rotationOrder();
+    var pos=(m.rotationPosition||0)%order.length;
     var swap = m.swapToday && m.swapToday.date===today() ? m.swapToday.session : null;
-    return {pos:pos, next:swap||ROTATION[pos], swapped:!!swap, order:ROTATION};
+    return {pos:pos, next:swap||order[pos], swapped:!!swap, order:order};
   }
   // In season, no Legs within 2 days of a game. Returns the upper session to do instead.
   function legsSwap(plan, d, sessionName){
-    if(!/^Legs/.test(sessionName||'')) return null;
+    if(!/^(Legs|Lower)/.test(sessionName||'')) return null;
     var g=gameWithin(plan, d||today(), 2); if(!g) return null;
-    var i=ROTATION.indexOf(sessionName);
-    return {instead:ROTATION[(i+1)%ROTATION.length], game:g};
+    var order=rotationOrder(), i=order.indexOf(sessionName); if(i<0||order.length<2) return null;
+    return {instead:order[(i+1)%order.length], game:g};
   }
   function weekBounds(d){ var m=mondayOf(d||today()); return {from:m, to:addDays(m,6)}; }
   function sessionsThisWeek(s){
@@ -281,7 +386,11 @@
     if(ws.length){ var w=ws[0]; return mondayOf(addDays(w.date, -7*(w.bpWeek-1))); }
     return mondayOnOrAfter(today());
   }
-  function floorBonus(){ var p=getPlan(); return p ? {floor:p.training.floor||3, bonus:p.training.bonus||4} : {floor:3, bonus:4}; }
+  function floorBonus(){
+    var p=getPlan(), w=p&&p.setupDone&&p.goals.phases.length?week(p,loadState()):null;
+    if(w&&w.goal&&w.goal.gym) return {floor:w.goal.gym, bonus:w.goal.gym+1};
+    return p ? {floor:p.training.floor||3, bonus:p.training.bonus||4} : {floor:3, bonus:4};
+  }
 
   // ---------- food today ----------
   function eatenOn(s, d){
@@ -299,7 +408,7 @@
   }
 
   // ---------- export / import ----------
-  var EXPORT_KEYS=['ft6','fuel1','fuelPlan','bp_weights','mobility_v1','hk_coach_notes'];
+  var EXPORT_KEYS=['ft6','fuel1','fuelPlan','bp_weights','mobility_v1','hk_coach_notes', 'hk_train'];
   function exportAll(){
     var out={app:'healthkick', exported:new Date().toISOString(), data:{}};
     EXPORT_KEYS.forEach(function(k){ var v=localStorage.getItem(k); if(v!=null) out.data[k]=v; });
@@ -345,8 +454,8 @@
     }
     var d=today(), dt=dayType(plan,d), hold=inHold(plan,d);
     var gap=lastActivityGap(s);
-    var head = (gap!=null && gap>=3) ? 'Welcome back. Here\u2019s today.' : DOW_LONG[parse(d).getDay()]+' \u00b7 '+(hold && dt.type!=='away'?'Hold week':dt.label);
-    if(gap!=null && gap>=3) head += ' '+(hold && dt.type!=='away'?'Hold week':dt.label)+'.';
+    var head = (gap!=null && gap>=3) ? 'Welcome back. Here\u2019s today.' : DOW_LONG[parse(d).getDay()]+' \u00b7 '+(dt.type!=='away'&&dayLabel(plan,d)?dayLabel(plan,d)+' \u00b7 ':'')+dt.label;
+    if(gap!=null && gap>=3) head += ' '+(dt.type!=='away'&&dayLabel(plan,d)||dt.label)+'.';
     // training
     var rot=rotationState(), sw=legsSwap(plan,d,rot.next);
     var fb=floorBonus(), done=sessionsThisWeek(s);
@@ -368,14 +477,22 @@
     var weightV = st.state==='none' ? 'No weigh-ins yet' : st.trend.toFixed(1)+' kg trend';
     var weightS = st.state==='none' ? 'Log a weight to start the line.' : st.text+(st.staleDays>=10?' Last weigh-in '+st.staleDays+' days ago.':'');
     if(weigh) weightS = 'Weigh-in day. '+weightS;
-    el.innerHTML=css+'<div class="hkt"><div class="hkt-h">'+esc(head)+'</div>'
+    // yesterday, if it still needs a call
+    var y=addDays(d,-1), yb=blockInfo(plan,y), ask='';
+    if(yb && yb.type==='hard' && !away && dayVerdict(plan,s,y)==='unlogged')
+      ask='<div class="hkt-row"><div><div class="hkt-k">Yesterday</div><div class="hkt-v">Was it a good day?</div><div class="hkt-s">No full day of food logged'+(plan.cycle.unloggedBad?', so it counts as bad unless you say otherwise.':'.')+'</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button type="button" class="hkt-b" data-mark="good">Good</button><button type="button" class="hkt-b g" data-mark="bad">Bad</button></div></div>';
+    var wg=week(plan,s), goals='';
+    if(wg.goal){ var bi=blockInfo(plan,d); goals='<div class="hkt-row"><div><div class="hkt-k">This week</div><div class="hkt-v">'+wg.hit+' of '+wg.count+' goals hit</div><div class="hkt-s">'+(bi?(bi.type==='hard'?'Next break: '+bi.block.rest+' days from '+fmtDate(bi.block.restFrom)+'.':'Next hard block starts '+fmtDate(addDays(bi.block.restTo,1))+'.'):(plan.cycle.on&&plan.cycle.start>d?'First hard block starts '+fmtDate(plan.cycle.start)+'.':esc(wg.phase.name)))+'</div></div><a class="hkt-b g" href="progress.html">See</a></div>'; }
+    el.innerHTML=css+'<div class="hkt"><div class="hkt-h">'+esc(head)+'</div>'+ask
       +'<div class="hkt-row"><div><div class="hkt-k">Train</div><div class="hkt-v">'+trainV+'</div><div class="hkt-s">'+trainSub+'</div></div>'+trainBtn+'</div>'
       +'<div class="hkt-row"><div><div class="hkt-k">Food</div><div class="hkt-v hkt-num">'+foodV+'</div><div class="hkt-s">'+foodS+'</div></div><a class="hkt-b g" href="aifood.html">Log</a></div>'
       +'<div class="hkt-row"><div style="min-width:0"><div class="hkt-k">Weight</div><div class="hkt-v hkt-num">'+weightV+'</div><div class="hkt-s">'+weightS+'</div></div>'
       +'<a href="progress.html" style="text-decoration:none;display:flex;align-items:center;gap:8px">'+sparkline(plan,s,90,30)+'<span class="hkt-b g">'+(weigh?'Weigh':'View')+'</span></a></div>'
+      +goals
       +'<div class="hkt-row" style="padding-bottom:0"><div class="hkt-s">'+(away?'Away since '+fmtDate(awayHold(plan).from)+'. The line picks up again when you\u2019re back.':'Away from home? Training and food ease off until you\u2019re back.')+'</div>'
       +'<button class="hkt-b g" id="hktAway" type="button">'+(away?'I\u2019m back':'I\u2019m away')+'</button></div>'
       +'</div>';
+    el.querySelectorAll('[data-mark]').forEach(function(b){ b.onclick=function(){ markDay(y,b.dataset.mark); renderToday(el); }; });
     var ab=el.querySelector('#hktAway'); if(ab) ab.onclick=function(){ setAway(!away); location.reload(); };
   }
 
@@ -386,7 +503,8 @@
     today:today, addDays:addDays, daysBetween:daysBetween, mondayOf:mondayOf, mondayOnOrAfter:mondayOnOrAfter, fmtDate:fmtDate, parse:parse,
     DOW:DOW, DOW_LONG:DOW_LONG, ROTATION:ROTATION,
     loadState:loadState, saveState:saveState, defaults:defaults, getPlan:getPlan, savePlan:savePlan, merge:merge,
-    inHold:inHold, holdTo:holdTo, isAway:isAway, setAway:setAway, awayHold:awayHold, ratePerWeek:ratePerWeek, targetOn:targetOn, linePoints:linePoints, checkpoints:checkpoints,
+    inHold:inHold, manualHold:manualHold, blocks:blocks, blockInfo:blockInfo, dayVerdict:dayVerdict, costsADay:costsADay, markDay:markDay, dayLabel:dayLabel, refresh:refresh,
+    phaseOn:phaseOn, week:week, months:months, suggestPhases:suggestPhases, holdTo:holdTo, isAway:isAway, setAway:setAway, awayHold:awayHold, ratePerWeek:ratePerWeek, targetOn:targetOn, linePoints:linePoints, checkpoints:checkpoints,
     dailyWeights:dailyWeights, trend:trend, latestTrend:latestTrend, trendAt:trendAt, weekAverage:weekAverage,
     mifflin:mifflin, tdee:tdee, targets:targets, impliedRate:impliedRate, applyTargets:applyTargets, adaptive:adaptive,
     status:status, recalcPreview:recalcPreview,
