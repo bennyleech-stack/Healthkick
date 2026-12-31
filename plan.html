@@ -300,7 +300,7 @@ h1{font-family:var(--hk-font-display);font-size:38px;font-weight:800;line-height
     if(P.startDate+'|'+P.startWeight!==keepStart){ P.rebases=[]; P.startGoal=null; }
     P.startWeight=num('sw'); P.startDate=$('sd').value||H.today(); P.goalWeight=num('gw'); P.goalDate=$('gd').value;
     P.sex=$('sex').value; P.age=num('age'); P.height=num('ht'); P.activity=parseFloat($('act').value);
-    P.kcalOverride=num('kcalO'); P.proteinPerKg=num('ppk')||2;
+    P.kcalOverride=num('kcalO'); var pk=num('ppk')||2; if(pk!==P.proteinPerKg){ P.proteinPerKg=pk; P.proteinOverride=null; }
     P.training.floor=num('floor')||3; P.training.bonus=Math.max(num('bonus')||4,P.training.floor);
     var m=+$('mku').value; P.training.makeUp=m<0?null:m; P.training.blockStart=$('bs').value||null;
     P.season.noTrainLabel=$('nlab').value.trim()||'No training';

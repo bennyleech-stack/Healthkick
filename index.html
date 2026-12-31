@@ -1008,8 +1008,8 @@ canvas{width:100%!important;}
 
 <div class="page" id="p-goals">
   <div class="ph"><div><div class="pe">Targets</div><div class="pt">Goals</div></div></div>
-  <div style="padding:0 16px 12px"><a class="btn bp bfw" href="plan.html" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box">Edit plan and targets</a>
-    <p style="font-size:11px;color:var(--text3);line-height:1.5;margin-top:8px">Calories, macros and goal weight come from your plan. Water is still set here: <button onclick="openM('m-goals')" style="background:none;border:0;color:var(--accent);font:inherit;padding:0;cursor:pointer;text-decoration:underline">edit water and other goals</button>.</p></div>
+  <div style="padding:0 16px 12px"><button class="btn bp bfw" onclick="openM('m-goals')">Change my targets</button>
+    <p style="font-size:12px;color:var(--text3);line-height:1.5;margin-top:8px">Carbs, fat and fibre follow from your calories and protein. Season and breaks are in the <a href="plan.html" style="color:var(--accent)">full plan</a>.</p></div>
   <div class="sl2">Nutrition Goals</div>
   <div id="goals-nutrition"></div>
   <div class="sl2">Body &amp; Hydration Goals</div>
@@ -1369,26 +1369,9 @@ canvas{width:100%!important;}
 <!-- GOALS EDITOR -->
 <div class="mo" id="m-goals">
   <div class="md">
-    <div class="mh"></div><div class="mt">Edit Goals</div>
-    <div class="sl2" style="padding:0 0 8px">Nutrition</div>
-    <div class="ig"><label>Daily Calories (kcal)</label><input type="number" id="g-cal" placeholder="2200"></div>
-    <div class="ir">
-      <div class="ig"><label>Protein (g)</label><input type="number" id="g-prot" placeholder="160"></div>
-      <div class="ig"><label>Carbs (g)</label><input type="number" id="g-carb" placeholder="250"></div>
-    </div>
-    <div class="ir">
-      <div class="ig"><label>Fat (g)</label><input type="number" id="g-fat" placeholder="70"></div>
-      <div class="ig"><label>Fibre (g)</label><input type="number" id="g-fib" placeholder="30"></div>
-    </div>
-    <div class="sl2" style="padding:0 0 8px;margin-top:4px">Body & Hydration</div>
-    <div class="ir">
-      <div class="ig"><label>Water (ml)</label><input type="number" id="g-water" placeholder="2000"></div>
-      <div class="ig"><label>Target Weight (kg)</label><input type="number" id="g-bw" placeholder="75.0" step="0.1"></div>
-    </div>
-    <div class="ir" style="margin-top:4px">
-      <button class="btn bg bfw" onclick="closeM('m-goals')">Cancel</button>
-      <button class="btn bp bfw" onclick="svgoals()">Save Goals</button>
-    </div>
+    <div class="mh"></div><div class="mt">Your targets</div>
+    <div id="g-form"></div>
+    <p style="font-size:12px;color:var(--text3);margin:14px 0 0">Season, breaks and everything else: <a href="plan.html" style="color:var(--accent)">full plan</a></p>
   </div>
 </div>
 
@@ -1974,16 +1957,7 @@ function openM(id){
   }
   if(id==='m-saved-meals'){renderSavedMeals();}
   if(id==='m-templates'){renderTemplates();}
-  if(id==='m-goals'){
-    const g=S.goals;
-    document.getElementById('g-cal').value=g.calories||'';
-    document.getElementById('g-prot').value=g.protein||'';
-    document.getElementById('g-carb').value=g.carbs||'';
-    document.getElementById('g-fat').value=g.fat||'';
-    document.getElementById('g-fib').value=g.fibre||'';
-    document.getElementById('g-water').value=g.water||'';
-    document.getElementById('g-bw').value=g.bodyweight||'';
-  }
+  if(id==='m-goals')HKPlan.targetForm(document.getElementById('g-form'),{cancel:()=>closeM('m-goals')});
 }
 function closeM(id){
   document.getElementById(id).classList.remove('open');
@@ -3200,18 +3174,6 @@ function renderAPIKeyStatus(){
   }
 }
 
-function svgoals(){
-  const g=S.goals;
-  g.calories=parseInt(document.getElementById('g-cal').value)||g.calories;
-  g.protein=parseInt(document.getElementById('g-prot').value)||g.protein;
-  g.carbs=parseInt(document.getElementById('g-carb').value)||g.carbs;
-  g.fat=parseInt(document.getElementById('g-fat').value)||g.fat;
-  g.fibre=parseInt(document.getElementById('g-fib').value)||g.fibre;
-  g.water=parseInt(document.getElementById('g-water').value)||g.water;
-  const bwv=parseFloat(document.getElementById('g-bw').value);
-  if(bwv&&!isNaN(bwv))g.bodyweight=bwv; else if(!document.getElementById('g-bw').value)g.bodyweight=null;
-  sv();closeM('m-goals');rh();rdi();rwt();rgp();toast('Goals updated');
-}
 
 function rgp(){
   const g=S.goals;
