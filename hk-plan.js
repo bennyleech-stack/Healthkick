@@ -528,17 +528,89 @@
     }
     return true;
   }
+  // ---------- targets form: the one place to change goal, calories, protein and water ----------
+  var START={goal:80, date:'2027-12-19', kcal:2000, protein:200, water:3000}, START_UNTIL='2027-03-01';
+  function startSeen(){ try{ return !!localStorage.getItem('hk_start27'); }catch(e){ return true; } }
+  function setSeen(){ try{ localStorage.setItem('hk_start27','1'); }catch(e){} }
+  // Values worth offering: this year's starting targets, until they're used or turned down.
+  function offer(plan, s){
+    if(startSeen() || today()>=START_UNTIL) return null;
+    var same=plan&&plan.setupDone&&plan.cycle.on&&plan.goalWeight===START.goal&&plan.goalDate===START.date&&plan.kcalOverride===START.kcal&&plan.proteinOverride===START.protein&&(s.goals||{}).water===START.water;
+    return same?null:START;
+  }
+  function withTargets(plan, o){
+    var p=merge(defaults(), JSON.parse(JSON.stringify(plan||{}))), was=JSON.stringify(suggestMajor(p))===JSON.stringify(p.fifths.goals);
+    if(o.weight && o.weight!==p.startWeight){ p.startWeight=o.weight; p.rebases=[]; p.startGoal=null; }
+    if(o.goal!==p.goalWeight){
+      if(p.rebases.length){ if(!p.startGoal) p.startGoal=p.goalWeight; p.rebases.forEach(function(x){ if(x.date<today()&&!x.goal) x.goal=p.goalWeight; }); }
+      p.goalWeight=o.goal;
+    }
+    p.goalDate=o.date; p.kcalOverride=o.kcal; p.proteinOverride=o.protein;
+    ['age','height','sex'].forEach(function(k){ if(o[k]) p[k]=o[k]; });
+    p.setupDone=true; refresh(p);
+    if(p.fifths.on && p.fifths.goals.length && was) p.fifths.goals=suggestMajor(p);
+    return p;
+  }
+  function saveTargets(o){
+    var s=loadState(), first=!(s.plan&&s.plan.setupDone);
+    if(first){ try{ var raw=localStorage.getItem('ft6'); if(raw) localStorage.setItem('hk_backup_pre_plan',raw); }catch(e){} }
+    s.plan=withTargets(s.plan,o); s.goals=s.goals||{}; s.goals.water=o.water; applyTargets(s);
+    if(!saveState(s)) return false;
+    if(o.year && !quickSetup({weight:o.weight,kcal:o.kcal,protein:o.protein,winter:o.winter})) return false;
+    setSeen(); return true;
+  }
+  // opts: preset (values to fill in), year (also start the blocks and fifths), save (button text)
+  function targetForm(box, opts){
+    opts=opts||{}; box.innerHTML='<div></div>'; box=box.firstChild; var U=opts.preset||opts.year?'a':'b', s=loadState(), plan=merge(defaults(), s.plan||{}), v=opts.preset||{}, g=s.goals||{}, set=s.plan&&plan.setupDone, t=set?targets(plan,s):{}, lt=latestTrend(s), mon=mondayOnOrAfter(today());
+    var early=opts.year || !set || (plan.cycle.start && today()<=plan.cycle.start);
+    function f(id,l,val,mode){ return '<div class="hk-field" style="min-width:0;margin:0"><label for="'+id+U+'">'+l+'</label><input id="'+id+U+'" '+(mode||'inputmode="decimal" type="text"')+' autocomplete="off" style="width:100%;box-sizing:border-box" value="'+esc(val==null?'':val)+'"></div>'; }
+    var h='<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">'
+      +(early?f('tfW','Weight now (kg)',plan.startWeight||(lt?+lt.trend.toFixed(1):null)):'')
+      +f('tfG','Goal weight (kg)',v.goal||plan.goalWeight||g.bodyweight)+f('tfD','Goal date',v.date||plan.goalDate,'type="date"')
+      +f('tfK','Calories',v.kcal||plan.kcalOverride||t.kcal||g.calories)+f('tfP','Protein (g)',v.protein||t.protein||g.protein)+f('tfL','Water (ml)',v.water||g.water||3000)
+      +(plan.age?'':f('tfA','Age',null))+(plan.height?'':f('tfH','Height (cm)',null))
+      +(plan.sex?'':'<div class="hk-field" style="min-width:0;margin:0"><label for="tfS'+U+'">Sex</label><select id="tfS'+U+'" style="width:100%"><option value="">Choose</option><option value="m">Male</option><option value="f">Female</option></select></div>')+'</div>'
+      +(opts.year?'<label style="display:flex;gap:10px;align-items:center;font-size:13px;min-height:44px;margin-top:10px"><input id="tfY'+U+'" type="checkbox" checked style="width:22px;height:22px;flex-shrink:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--hk-accent)">I play winter sport, April to August</label>':'')
+      +'<div id="tfN'+U+'" role="status" style="font-size:13px;line-height:1.5;color:var(--hk-text-2);margin:12px 0"></div>'
+      +'<div style="display:flex;gap:8px"><button type="button" class="hkt-b" id="tfGo'+U+'" style="min-height:46px;flex:1;font:700 14px var(--hk-font-body);color:var(--hk-accent-ink);background:var(--hk-accent);border:0;border-radius:var(--hk-r-pill)">'+(opts.save||'Save targets')+'</button><button type="button" class="hkt-b g" id="tfNo'+U+'" style="min-height:46px;padding:0 18px;font:700 14px var(--hk-font-body);color:var(--hk-text);background:var(--hk-surface-2);border:0;border-radius:var(--hk-r-pill)">'+(opts.no||'Cancel')+'</button></div>';
+    box.innerHTML=h;
+    function q(id){ return box.querySelector('#'+id+U); }
+    function n(id){ var e=q(id); if(!e) return null; var x=parseFloat(e.value.replace(/[,\s]/g,'')); return isFinite(x)&&x>0?x:null; }
+    function read(){ return {weight:n('tfW'),goal:n('tfG'),date:q('tfD').value,kcal:n('tfK'),protein:n('tfP'),water:n('tfL'),age:n('tfA'),height:n('tfH'),sex:q('tfS')?q('tfS').value:null,year:!!opts.year,winter:!!(q('tfY')&&q('tfY').checked)}; }
+    function problem(o){
+      function out(x,a,b){ return !x||x<a||x>b; }
+      if(early&&out(o.weight,35,300)) return 'Add your weight now, in kg.';
+      if(out(o.goal,35,300)) return 'Add a goal weight in kg.';
+      if(!o.date||o.date<=addDays(opts.year?mon:today(),28)) return 'Pick a goal date at least a month away.';
+      if(out(o.kcal,(o.sex||plan.sex)==='f'?1200:1500,5000)) return 'Calories need to be between '+((o.sex||plan.sex)==='f'?'1,200':'1,500')+' and 5,000.';
+      if(out(o.protein,40,400)) return 'Protein needs to be between 40 and 400g.';
+      if(o.protein*4+(o.goal*0.6)*9>o.kcal) return 'That much protein won\u2019t fit in those calories.';
+      if(out(o.water,500,8000)) return 'Water is in ml, so 3 litres is 3000.';
+      if(o.age&&out(o.age,16,100)) return 'Check your age.';
+      if(o.height&&out(o.height,120,230)) return 'Height is in cm.';
+      return '';
+    }
+    function show(){
+      var o=read(), bad=problem(o), note=q('tfN'); note.style.color='';
+      if(bad){ note.textContent=bad; return bad; }
+      var p=withTargets(s.plan,o); if(opts.year){ p.startDate=mon; p.cycle.on=true; p.cycle.start=mon; refresh(p); }
+      var fat=Math.max(r(o.kcal*0.25/9,5),r(0.6*o.goal,5)), carbs=Math.max(0,r((o.kcal-o.protein*4-fat*9)/4,5)), rw=ratePerWeek(p), wk=Math.abs(rw);
+      note.innerHTML='The rest works itself out: <b style="color:var(--hk-text)">'+carbs+'g carbs, '+fat+'g fat, '+Math.max(25,Math.round(o.kcal/1000*14))+'g fibre</b>.'
+        +(isFinite(wk)&&wk>0.005?' Your goal needs about '+wk.toFixed(2)+' kg a week'+(p.cycle.on?' in hard weeks':'')+'.':'')+(rw/(o.weight||p.startWeight)>0.01?' <b style="color:var(--hk-danger,#ff6b5e)">That\u2019s too fast to hold. Pick a later date.</b>':'');
+      return '';
+    }
+    box.addEventListener('input',show); box.addEventListener('change',show); show();
+    q('tfGo').onclick=function(){ var bad=show(); if(bad){ q('tfN').style.color='var(--hk-danger,#ff6b5e)'; return; } if(saveTargets(read())) location.reload(); else q('tfN').textContent='Couldn\u2019t save. Storage may be full.'; };
+    q('tfNo').onclick=function(){ if(opts.cancel) opts.cancel(); };
+  }
   function quickCard(el, plan, s){
-    if(plan.cycle.on || plan.goals.phases.length || plan.goals.skip || plan.goalDate<=addDays(mondayOnOrAfter(today()),28)) return;
-    var t=targets(plan,s,today()), mon=mondayOnOrAfter(today());
-    function f(id,l,v){ return '<div class="hk-field" style="flex:1;min-width:0"><label for="'+id+'">'+l+'</label><input id="'+id+'" inputmode="decimal" style="width:100%" value="'+(v==null?'':v)+'"></div>'; }
-    el.insertAdjacentHTML('afterbegin','<div class="hkt" id="hkQuick"><div class="hkt-v">Set up your year</div><div class="hkt-s">Starts '+fmtDate(mon,{weekday:'long',day:'numeric',month:'long'})+'. Four hard weeks, then two off, with weekly goals, full body training and a check-in every fifth of the year. Your goal stays '+esc(plan.goalWeight)+' kg by '+fmtDate(plan.goalDate,{day:'numeric',month:'long',year:'numeric'})+'.</div>'
-      +'<div style="display:flex;gap:8px;margin-top:12px;align-items:flex-end">'+f('hkqW','Weight (kg)',plan.startWeight)+f('hkqK','Calories',t.kcal)+f('hkqP','Protein (g)',t.protein)+'</div>'
-      +'<label style="display:flex;gap:10px;align-items:center;font-size:13px;min-height:44px;margin-top:8px"><input id="hkqS" type="checkbox" checked style="width:22px;height:22px;flex-shrink:0;-webkit-appearance:auto;appearance:auto;accent-color:var(--hk-accent)">I play winter sport, April to August</label>'
-      +'<div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="hkt-b" id="hkqGo" style="min-height:44px;flex:1;font-size:14px">Set it up</button><button type="button" class="hkt-b g" id="hkqNo" style="min-height:44px">Not now</button></div></div>');
-    function n(id){ var v=parseFloat(el.querySelector('#'+id).value); return isFinite(v)&&v>0?v:null; }
-    el.querySelector('#hkqGo').onclick=function(){ if(quickSetup({weight:n('hkqW'),kcal:n('hkqK'),protein:n('hkqP'),winter:el.querySelector('#hkqS').checked})) location.reload(); };
-    el.querySelector('#hkqNo').onclick=function(){ var s2=loadState(), p=getPlan(s2); p.goals.skip=true; s2.plan=p; saveState(s2); renderToday(el); };
+    var o=offer(plan,s), year=!plan||!plan.setupDone||!plan.cycle.on&&!plan.goals.phases.length;
+    if(!o && (!year || !plan || plan.goals.skip || plan.goalDate<=addDays(mondayOnOrAfter(today()),28))) return false;
+    var mon=mondayOnOrAfter(today());
+    el.insertAdjacentHTML('afterbegin','<div class="hkt" id="hkQuick"><div class="hkt-v">'+(o?'Set your targets':'Set up your year')+'</div><div class="hkt-s">'+(o?'Check these and save. ':'')+(year?'Starts '+fmtDate(mon,{weekday:'long',day:'numeric',month:'long'})+'. Four hard weeks, then two off, with weekly goals and a check-in every fifth of the year.':'Everything you\u2019ve logged stays as it is.')+'</div><div id="hkqF"></div></div>');
+    targetForm(el.querySelector('#hkqF'),{preset:o,year:year,save:year?'Save and set up my year':'Save targets',no:'Not now',cancel:function(){
+      setSeen(); var s2=loadState(), p=getPlan(s2); if(p&&year){ p.goals.skip=true; s2.plan=p; saveState(s2); } renderToday(el); }});
+    return true;
   }
 
   // ---------- small SVG sparkline ----------
@@ -596,6 +668,7 @@
       el.innerHTML=css+'<div class="hkt"><div class="hkt-v">Set your goal</div>'
         +'<div class="hkt-s">Start weight, goal weight and a date. Targets for food and training follow from it.</div>'
         +'<div style="margin-top:14px"><a class="hkt-b" href="plan.html">Set up plan</a></div></div>';
+      if(offer(plan,s)){ el.innerHTML=css; quickCard(el,plan,s); }
       return;
     }
     if(head0) head0.style.display='none';
@@ -636,9 +709,11 @@
     el.innerHTML=css+hero+next+ask+goals+'<a class="hkt" href="aifood.html" style="display:block;text-decoration:none">'+food+'</a>'
       +'<div class="hkt"><div class="hkt-row"><div style="min-width:0"><div class="hkt-v">'+weightV+'</div><div class="hkt-s">'+weightS+'</div></div><a href="progress.html" style="text-decoration:none;display:flex;align-items:center;gap:10px">'+sparkline(plan,s,84,32)+'<span class="hkt-b g">'+(weigh?'Weigh in':'View')+'</span></a></div>'
       +'<div class="hkt-row"><div class="hkt-s" style="margin:0">'+(away?'Away since '+fmtDate(awayHold(plan).from)+'. The line picks up again when you\u2019re back.':'Going away? Training and food ease off until you\u2019re back.')+'</div><button class="hkt-b g" id="hktAway" type="button">'+(away?'I\u2019m back':'I\u2019m away')+'</button></div></div>'
+      +(t.kcal?'<div class="hkt"><div class="hkt-row"><div style="min-width:0"><div class="hkt-v">Your targets</div><div class="hkt-s">'+t.kcal.toLocaleString()+' kcal, '+t.protein+'g protein, '+plan.goalWeight+' kg by '+fmtDate(plan.goalDate,{day:'numeric',month:'short',year:'numeric'})+'</div></div><button class="hkt-b g" id="hktEdit" type="button">Change</button></div></div>':'')
       +'<div id="hktRem"></div>';
     quickCard(el,plan,s);
     el.querySelectorAll('[data-mark]').forEach(function(b){ b.onclick=function(){ markDay(y,b.dataset.mark); renderToday(el); }; });
+    var eb=el.querySelector('#hktEdit'); if(eb) eb.onclick=function(){ if(window.openM) openM('m-goals'); else location.href='plan.html'; };
     var ab=el.querySelector('#hktAway'); if(ab) ab.onclick=function(){ setAway(!away); location.reload(); };
     setTimeout(function(){ var N=window.HKNotify, r=el.querySelector('#hktRem'); if(!N||!r||N.isOn()||plan.goals.noRem||!('Notification' in window)) return;
       r.innerHTML='<div class="hkt"><div class="hkt-v">Want a nudge?</div><div class="hkt-s">The gym the night before, food at dinner, and your Sunday score.</div><div style="display:flex;gap:8px;margin-top:13px"><a class="hkt-b" style="flex:1" href="plan.html#reminders">Set up reminders</a><button type="button" class="hkt-b g" id="hktNoRem">No thanks</button></div></div>';
@@ -661,7 +736,7 @@
     dayType:dayType, gameWithin:gameWithin, rotationState:rotationState, legsSwap:legsSwap, sessionsThisWeek:sessionsThisWeek,
     blockStart:blockStart, floorBonus:floorBonus, eatenOn:eatenOn, lastActivityGap:lastActivityGap,
     yearInfo:yearInfo, yearBar:yearBar, pitch:pitch, goodRun:goodRun, partName:partName, checkDue:checkDue, majorGoal:majorGoal, suggestMajor:suggestMajor, liftsUp:liftsUp, recalc:recalc, applyRecalc:applyRecalc,
-    quickSetup:quickSetup, restoreAuto:restoreAuto, autoBackupDate:autoBackupDate,
+    quickSetup:quickSetup, targetForm:targetForm, restoreAuto:restoreAuto, autoBackupDate:autoBackupDate,
     exportAll:exportAll, importAll:importAll, sparkline:sparkline, renderToday:renderToday
   };
 })();
