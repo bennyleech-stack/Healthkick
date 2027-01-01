@@ -2,7 +2,7 @@
    Network first, so updates show straight away. The saved copy is only used
    when there is no signal. Reminders are written by hk-notify.js. */
 var CACHE='hk-offline-v2', KEEP=[CACHE,'hk-reminders'];
-var CORE=['index.html','blueprint.html','progress.html','plan.html','aifood.html','hk-train.js','hk-plan.js','hk-goals.js','hk-body.js','hk-nav.js','hk-fx.js','hk-notify.js','hk-design.css','font-saira-600.woff2','font-saira-800.woff2','font-jakarta.woff2','icon-192.png','badge-96.png'];
+var CORE=['index.html','blueprint.html','progress.html','plan.html','aifood.html','hk-train.js','hk-plan.js','hk-goals.js','hk-body.js','hk-meals.js','hk-nav.js','hk-fx.js','hk-notify.js','hk-design.css','font-saira-600.woff2','font-saira-800.woff2','font-jakarta.woff2','icon-192.png','badge-96.png'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(CORE);}).then(function(){return self.skipWaiting();}));
 });
