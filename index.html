@@ -2976,7 +2976,10 @@ function svm(){
   }
 }
 function delM(date,id){
-  if(!S.meals[date])return;S.meals[date]=S.meals[date].filter(m=>m.id!==id);
+  if(!S.meals[date])return;
+  const gone=S.meals[date].find(m=>m.id===id);
+  if(gone&&gone.water)S.water[date]=Math.max(0,(S.water[date]||0)-gone.water);
+  S.meals[date]=S.meals[date].filter(m=>m.id!==id);
   sv();rdi();rh();toast('Meal removed');
 }
 function editMeal(date,id){
