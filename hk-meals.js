@@ -15,16 +15,18 @@ var PACK=[
   ['Teriyaki salmon, rice and veg',['Dinner'],610,40,60,22,9,'150g salmon, 1 tbsp soy, 2 tsp honey, garlic, ginger, 50g dry rice and 250g veg.'],
   ['Lasagna and salad',['Dinner'],630,47,60,20,7,'A quarter of the tray, made with 500g lean mince and no ricotta, plus a big salad.'],
   ['Sesame popcorn chicken, potatoes and veg',['Dinner'],630,56,74,10,10,'A quarter of the batch: 200g raw chicken, 225g raw potato and a share of the glaze, plus 200g veg.'],
-  ['Greek yoghurt, WPI and fruit',['Snack'],305,48,25,2,4,'Dessert. 200g low-fat Greek yoghurt, 30g WPI and 150g berries or fruit.']
+  ['Greek yoghurt, WPI and fruit',['Snack'],305,48,25,2,4,'Dessert. 200g low-fat Greek yoghurt, 30g WPI and 150g berries or fruit.'],
+  ['Japanese chicken curry, rice and veg',['Lunch','Dinner'],590,55,61,13,9,'A fifth of the batch: 200g raw chicken, 40g dry rice and a share of the curry, plus 150g green veg. Batch: 1kg chicken breast, 4 curry roux blocks (110g), 300g cauliflower, 1 potato, 2 carrots, 1 onion, half an apple, 2 garlic cloves, 1 tsp each ginger and oil, 4 cups water. Cook 200g dry rice.',2]
 ];
+var PACK_V=2;   // raise this, and put the number last on each new meal, to send meals to phones that already have the earlier ones
 var TABS=['Breakfast','Lunch','Dinner','Snack','Pre-Workout','Post-Workout'], all=false, cur=null, serves=1, editing=false, el=null;
 function $(i){return document.getElementById(i);}
 function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function r1(x){return Math.round(x*10)/10;}
 function seed(){
-  var s=load(); if(s.mealPack)return; s.savedMeals=s.savedMeals||[]; var t=Date.now();
-  PACK.forEach(function(p,i){if(!s.savedMeals.some(function(m){return m.name===p[0];}))s.savedMeals.push({id:t+i,name:p[0],description:p[0],slots:p[1],calories:p[2],protein:p[3],carbs:p[4],fat:p[5],fibre:p[6],what:p[7]});});
-  s.mealPack=1; save(s);
+  var s=load(), had=s.mealPack||0; if(had>=PACK_V)return; s.savedMeals=s.savedMeals||[]; var t=Date.now();
+  PACK.forEach(function(p,i){if((p[8]||1)>had&&!s.savedMeals.some(function(m){return m.name===p[0];}))s.savedMeals.push({id:t+i,name:p[0],description:p[0],slots:p[1],calories:p[2],protein:p[3],carbs:p[4],fat:p[5],fibre:p[6],what:p[7]});});
+  s.mealPack=PACK_V; save(s);
 }
 function find(id){return (load().savedMeals||[]).filter(function(m){return m.id===id;})[0];}
 function draw(){
