@@ -66,6 +66,7 @@ function newGym(name){return {name:name,equip:Object.keys(EQUIP),bar:20,plates:[
 var cfg=Object.assign({v:1,split:'ppl',goal:'muscle',minutes:60,gym:0,gyms:[newGym('My gym')],avoid:{},pairs:{},autoPair:false,custom:[],routine:[],smart:null},read(CFG_KEY)||{});
 if(!cfg.gyms||!cfg.gyms.length)cfg.gyms=[newGym('My gym')];
 function gym(){return cfg.gyms[cfg.gym]||cfg.gyms[0];}
+if(!cfg.stackSeed){cfg.stackSeed=1;gym().stacks=Object.assign({'machine shoulder press':{w:[39,46,53],add:[2.5,2.5]}},gym().stacks);}
 function saveCfg(){cfg.rotation=ROTATION_ORDER.slice();write(CFG_KEY,cfg);}
 
 /* ---------- library ---------- */
@@ -232,7 +233,26 @@ function stepFor(ex){
   if(e==='dumbbell')return g.dbStep||2.5;
   return ex.inc||0;
 }
+/* Weights a machine can really make: its stack, plus any mix of add-on plates. Saved per gym.
+   A short list is carried on in both directions using the same gaps. */
+function stackOf(name){var t=gym().stacks;return t&&t[String(name).toLowerCase()]||null;}
+function choices(k){
+  if(!k)return null; var w=k.w.slice(), sums=[0];
+  if(w.length>1&&w.length<6){var a=w[1]-w[0],b=w[w.length-1]-w[w.length-2],x;for(x=w[0]-a;x>0.5;x-=a)w.unshift(round1(x));for(x=0;x<8;x++)w.push(round1(w[w.length-1]+b));}
+  (k.add||[]).forEach(function(p){sums=sums.concat(sums.map(function(y){return y+p;}));});
+  var o={}; w.forEach(function(x){sums.forEach(function(y){o[round1(x+y)]=1;});});
+  return Object.keys(o).map(Number).sort(function(x,y){return x-y;});
+}
+function atMost(c,w){var r=c[0];c.forEach(function(x){if(x<=w+0.01)r=x;});return r;}
+function above(c,w){return c.filter(function(x){return x>w+0.01;})[0]||w;}
+function below(c,w){var l=c.filter(function(x){return x<w-0.01;});return l.length?l[l.length-1]:w;}
+/* The next weight up you can load. */
+function stepUp(ex,w){
+  var c=choices(stackOf(ex.name)); if(c)return above(c,w);
+  var j=w+stepFor(ex); if(equipOf(ex.name)==='barbell'){var on=snap(j,2*Math.min.apply(null,gym().plates),ex.name);if(on>w)j=on;} return round1(j);
+}
 function snap(w,step,name){
+  var c=choices(stackOf(name)); if(c)return atMost(c,w);
   if(!step)return Math.round(w*2)/2;
   var base=equipOf(name)==='barbell'?gym().bar:0;
   return round1(Math.max(base,base+Math.floor((w-base)/step+0.001)*step));
@@ -240,10 +260,10 @@ function snap(w,step,name){
 function fill(n,v){var a=[];for(var i=0;i<n;i++)a.push(v);return a;}
 /* Next prescription for one exercise: {weight, reps[], reason, why} */
 function next(ex,week){
-  var n=ex.effectiveSets||ex.sets||3, lo=ex.repLow, hi=ex.repHigh, step=stepFor(ex), L=lastSets(ex.name);
+  var n=ex.effectiveSets||ex.sets||3, lo=ex.repLow, hi=ex.repHigh, step=stepFor(ex), L=lastSets(ex.name), C=choices(stackOf(ex.name));
   var easing=_progress(ex.name,ex,week);
   if(easing&&(easing.reason==='return'||easing.reason==='deload'))
-    return {weight:easing.weight,reps:fill(n,lo),reason:easing.reason,lastWeight:easing.lastWeight,why:easing.reason==='return'?'You have had a break, so this eases you back in at a lighter weight.':'Deload week: about 80% of your last weight and half the sets.'};
+    return {weight:C&&easing.weight?atMost(C,easing.weight):easing.weight,reps:fill(n,lo),reason:easing.reason,lastWeight:easing.lastWeight,why:easing.reason==='return'?'You have had a break, so this eases you back in at a lighter weight.':'Deload week: about 80% of your last weight and half the sets.'};
   if(!L){
     var h=(loadWeights()[ex.name.toLowerCase()]||[]).filter(function(x){return !x.carriedFrom&&!x.rtn;}).pop();
     if(h&&h.weight)L={sets:[{weight:h.weight,reps:h.reps||lo}],date:h.date};
@@ -251,29 +271,29 @@ function next(ex,week){
   if(!L)return firstTime(ex,n,lo,hi,step);
   var W=Math.max.apply(null,L.sets.map(function(s){return s.weight||0;})), work=L.sets.filter(function(s){return (s.weight||0)===W;});
   var reps=work.map(function(s){return s.reps;}), low=Math.min.apply(null,reps), did=(W?W+'kg':'Bodyweight')+' for '+reps.join(', ')+' on '+fd(L.date);
-  var easy=work.every(function(s){return s.rating==='easy';}), hard=work.some(function(s){return s.rating==='hard';}), missed=reps.filter(function(r){return r<lo;}).length;
+  var easy=work.every(function(s){return s.rating==='easy';}), missed=reps.filter(function(r){return r<lo-1;}).length;   // one rep under is part of settling in at a new weight
   var out={lastWeight:W,weight:W};
+  if(C&&W)step=round1(stepUp(ex,W)-W);
   if(!W||!step){
-    var add=hard?0:1; out.reps=fill(n,low).map(function(r,i){return Math.max(lo,Math.min(40,(reps[i]||r)+add));});
-    out.reason=add?'ladder':'hold'; out.why='Last time: '+did+'. '+(add?'Add one rep to each set.':'You rated it Hard, so match it first.'); return out;
+    out.reps=fill(n,low).map(function(r,i){return Math.max(lo,Math.min(40,(reps[i]||r)+1));});
+    out.reason='ladder'; out.why='Last time: '+did+'. Add one rep to each set.'; return out;
   }
   if(missed>reps.length/2){
-    var fit=snap(e1(W,low)/(1+(lo+1)/30),step,ex.name), nw=lo-low>=3?Math.min(W-step,fit):W-step;
+    var fit=snap(e1(W,low)/(1+(lo+1)/30),step,ex.name), dn=C?below(C,W):W-step, nw=lo-low>=3?Math.min(dn,fit):dn;
     out.weight=round1(Math.max(equipOf(ex.name)==='barbell'?gym().bar:0,nw)); out.reps=fill(n,lo);
-    out.reason='drop'; out.why='Last time: '+did+'. Most sets fell short of '+lo+' reps, so the weight comes down a step.'; return out;
+    out.reason='drop'; out.why='Last time: '+did+'. Most sets were two or more reps short of '+lo+', so the weight comes down a step.'; return out;
   }
   var big=step/W>0.1, top=hi+(big?2:0);
   if(low>=top||(easy&&low>=lo&&(!big||low>=hi))){
-    var est=e1(W,low), jump=W+step;
+    var est=e1(W,low), jump=stepUp(ex,W);
     if(low>hi+2||easy){var want=snap(Math.min(W*1.1,est/(1+hi/30)),step,ex.name);if(want>jump)jump=want;}
-    if(equipOf(ex.name)==='barbell'){var on=snap(jump,2*Math.min.apply(null,gym().plates),ex.name);if(on>W)jump=on;}   // something the plates can make
     out.weight=round1(jump); var pr=Math.max(lo,Math.min(hi,Math.floor(30*(est/jump-1)))); out.reps=fill(n,pr);
-    out.reason='progress'; out.why='Last time: '+did+'. '+(low>=top?'Every set reached the top of the range':'Every set was Easy')+', so the weight goes up and the reps start lower again.'; return out;
+    out.reason='progress'; out.why='Last time: '+did+'. '+(low>=top?'Every set reached '+top:'You marked it too light')+', so the weight goes up and the reps start lower again.'; return out;
   }
   var t=[];for(var i=0;i<n;i++)t.push(Math.max(lo,Math.min(top,reps[i]===undefined?low:reps[i])));
-  var adds=hard?1:2; while(adds--){var m=Math.min.apply(null,t); if(m<top)t[t.indexOf(m)]++;}
-  out.reps=t; out.reason='ladder';
-  out.why='Last time: '+did+'. Same weight, '+(hard?'one more rep':'two more reps')+' in total. The weight goes up once every set reaches '+top+(big?' (a bit past the range, because the next weight up is a big jump)':'')+'.';
+  var adds=low<lo?0:2; while(adds--){var m=Math.min.apply(null,t); if(m<top)t[t.indexOf(m)]++;}
+  out.reps=t; out.reason='ladder'; if(C&&atMost(C,W)!==W)out.weight=atMost(C,W);   // logged at a weight this machine can't make
+  out.why='Last time: '+did+'. '+(out.weight===W?'Same weight':'Your machine makes '+out.weight+'kg, so use that')+(low<lo?'. Stay here until you get '+lo+' on every set. ':', two more reps in total. ')+'The weight goes up once every set reaches '+top+(big?' (a bit past the range, because the next weight up is a big jump)':'')+'.';
   return out;
 }
 function firstTime(ex,n,lo,hi,step){
@@ -294,10 +314,15 @@ function firstTime(ex,n,lo,hi,step){
 var _progress=getProgressionWeight;
 getProgressionWeight=function(name,ex,week){var p=next(Object.assign({},ex,{name:name}),week);return p.reason==='new'?null:p;};
 seedSwapWeight=function(){};
-var TAGS={progress:['prog','Up'],ladder:['prog','More reps'],hold:['new','Match it'],drop:['toohard','Lighter'],deload:['new','Deload'],return:['new','Easing back'],estimate:['new','Estimate'],new:['new','First time']};
+var TAGS={progress:['prog','Up'],ladder:['prog','More reps'],hold:['new','Match it'],drop:['toohard','Lighter'],deload:['new','Deload'],return:['new','Easing back'],estimate:['new','Estimate, test it first'],new:['new','First time']};
 function tag(ex,i){
   var p=next(ex,getWeekNum()), t=TAGS[p.reason], w=p.weight===''?'':p.weight?p.weight+'kg × ':'';
   return '<button type="button" class="ex-weight-tag hkx-tag '+t[0]+'" onclick="event.stopPropagation();HKTrain.why('+i+')">'+w+(p.weight===''?'':p.reps.join(', '))+' <span class="ex-weight-sub">'+t[1]+' · why?</span></button>';
+}
+/* What it takes to earn the next weight. */
+function goalLine(ex,p){
+  if(!p.weight||p.reason==='deload'||p.reason==='return')return ''; var up=stepUp(ex,p.weight); if(!(up>p.weight))return '';
+  return 'Hit '+(ex.repHigh+((up-p.weight)/p.weight>0.1?2:0))+' on every set and you go up to '+up+'kg';
 }
 weightTagHtml=function(last,prog,ex,i){return tag(ex,i);};
 function warmups(ex,list,idx){
@@ -481,24 +506,25 @@ renderSessionExerciseList=function(){
     var st=stateFor(ex), wu=warmups(ex,list,ei); ex.effectiveSets=st.sets.length;
     var link=(customOf(ex.name)||{}).link||'https://www.youtube.com/results?search_query='+encodeURIComponent('how to '+ex.name+' form');
     var rows=st.sets.map(function(s,i){
-      _currentRating[ei+'-'+i]=s.rate||'right';
+      _currentRating[ei+'-'+i]=s.rate==='easy'?'easy':'right';
       return '<div class="hkx-set'+(s.done?' done':'')+'" id="set-'+ei+'-'+i+'"><span class="set-num-cell">'+(i+1)+'</span>'+
         '<input class="set-inp" type="number" step="0.25" min="0" inputmode="decimal" aria-label="Set '+(i+1)+' weight in kg" placeholder="kg" id="w-'+ei+'-'+i+'" value="'+s.w+'" oninput="HKTrain.edit('+ei+','+i+')">'+
         '<input class="set-inp" type="number" min="0" inputmode="numeric" aria-label="Set '+(i+1)+' reps" placeholder="reps" id="r-'+ei+'-'+i+'" value="'+s.r+'" oninput="HKTrain.edit('+ei+','+i+')">'+
         '<button type="button" class="hkx-tick" aria-pressed="'+s.done+'" aria-label="Set '+(i+1)+' done" onclick="HKTrain.tick('+ei+','+i+')">✓</button>'+
-        '<div class="rate-row">'+[['easy','Easy'],['right','Right'],['hard','Hard']].map(function(v){return '<button type="button" class="rate-btn'+(s.rate===v[0]?' sel '+v[0]:'')+'" id="rate-'+ei+'-'+i+'-'+v[0]+'" onclick="setRating('+ei+','+i+',\''+v[0]+'\')">'+v[1]+'</button>';}).join('')+'</div></div>';
+        '</div>';
     }).join('');
     var pl=plates(parseFloat(st.sets[0]&&st.sets[0].w)||0,ex.name);
     return '<div class="log-ex'+(ex.ss?' hkx-ss'+ex.ss:'')+'" id="logex-'+ei+'"'+(st.skip?' data-skipped="true"':'')+'>'+
       (ex.ss==='A'?'<div class="hkx-sslabel">Superset with '+esc(list[ei+1]?list[ei+1].name:'')+'. No rest between.</div>':'')+
       '<div class="log-ex-hdr"><div style="min-width:0"><div class="hkx-slot">'+esc(slotLabel(ex))+(ex.prehab?' · rehab':'')+'</div><div class="log-ex-name">'+esc(ex.name)+'</div>'+
       '<div class="log-ex-target">'+ex.repLow+(ex.repLow!==ex.repHigh?'–'+ex.repHigh:'')+' reps, '+ex.rir+' left in the tank</div>'+
-      (ex.note?'<div class="ex-note">'+esc(ex.note)+'</div>':'')+'<div style="margin-top:6px">'+tag(ex,ei)+'</div></div></div>'+
+      (ex.note?'<div class="ex-note">'+esc(ex.note)+'</div>':'')+'<div style="margin-top:6px">'+tag(ex,ei)+'</div>'+(st.skip?'':'<div class="hkx-goal">'+goalLine(ex,next(ex,_activeWeek))+'</div>')+'</div></div>'+
       (st.skip?'<button type="button" class="hkx-link" onclick="HKTrain.unskip('+ei+')">Skipped. Bring it back</button>':
       (wu.length?'<div class="hkx-warm">Warm up: '+wu.map(function(x){return x[0]+'kg × '+x[1];}).join(', ')+'</div>':'')+
       '<div class="hkx-warm" id="pl-'+ei+'">'+pl+'</div>'+rows+
       '<div class="hkx-acts"><button type="button" onclick="HKTrain.addSet('+ei+',1)">+ Set</button><button type="button" onclick="HKTrain.addSet('+ei+',-1)">− Set</button><button type="button" onclick="openSwapModal('+ei+',true)">Swap</button>'+
       (ei<list.length-1&&ex.ss!=='B'?'<button type="button" onclick="HKTrain.pair('+ei+')">'+(ex.ss==='A'?'Unpair':'Superset')+'</button>':'')+
+      (loaded(ex.name)?'<button type="button" onclick="HKTrain.light('+ei+')">Too light</button>':'')+(/machine|cable/.test(equipOf(ex.name))?'<button type="button" onclick="HKTrain.stack('+ei+')">Machine weights</button>':'')+
       '<button type="button" onclick="skipExercise('+ei+')">Skip</button><a href="'+esc(link)+'" target="_blank" rel="noopener">How to</a></div>')+'</div>';
   }).join('')+'<button class="extra-ex-btn" onclick="openExtraModal()">+ Extra</button><button class="cardio-ex-btn" onclick="openCardioModal()">+ Cardio finisher</button><button class="add-ex-btn" onclick="openAddModal(true)">+ Add an exercise</button>';
   count(); saveDraft();
@@ -510,11 +536,7 @@ function count(){
 snapshotSessionInputs=function(){return {};};
 restoreSessionInputs=function(){};
 function setOf(ei,i){return live.ex[_activeSession.exercises[ei].name].sets[i];}
-setRating=function(ei,i,v){
-  var s=setOf(ei,i); s.rate=v; _currentRating[ei+'-'+i]=v;
-  ['easy','right','hard'].forEach(function(k){var b=$('rate-'+ei+'-'+i+'-'+k);if(b){b.classList.toggle('sel',k===v);b.classList.toggle(k,k===v);}});
-  if(!s.done){mark(ei,i,true);if(!s.done){s.rate='';}} else saveDraft();
-};
+setRating=function(){};
 function mark(ei,i,on){
   var ex=_activeSession.exercises[ei], s=setOf(ei,i), row=$('set-'+ei+'-'+i);
   if(on&&!(parseInt(s.r,10)>0)){toast('Add your reps first');return;}
@@ -529,7 +551,14 @@ function mark(ei,i,on){
   count(); saveDraft();
 }
 skipExercise=function(ei){live.ex[_activeSession.exercises[ei].name].skip=true;renderSessionExerciseList();};
-showRatingRule=function(){sheet('How progression works','<p>Fill each set to the top of its rep range, then the weight goes up and the reps start lower again.</p><p><b>Right</b> adds two reps next time, spread across your sets. <b>Hard</b> adds one. <b>Easy</b> on every set moves the weight up straight away. If most sets miss the range, the weight comes down a step.</p>');};
+showRatingRule=function(){sheet('How progression works','<p><b>Hit the top of the rep range on every set</b> and the weight goes up next time.</p><p><b>Reps drop at the new weight?</b> That’s expected. Stay there and add reps until you hit the top again.</p><p><b>Most sets two or more reps under the range?</b> The weight comes down one step.</p><p><b>Too light</b> moves you up straight away, without waiting. On squats, bench and other big lifts, stop with about one good rep left.</p>');};
+var _swap=confirmSwap;
+confirmSwap=function(){
+  var i=_swapExIndex, inLog=_swapInSession, n=$('swap-freetext').value.trim(); _swap(); if(i===null||!n)return;
+  var l=inLog?_activeSession.exercises:_todayExercises, ex=(l||[]).find(function(e){return e.name===n;}); if(!ex)return;
+  var p=next(ex,getWeekNum()), L=lastSets(n);
+  toast(!p.weight?'Swapped. Pick a weight you could lift for about '+(ex.repLow+3)+' reps':p.reason==='estimate'?'Swapped. '+p.weight+'kg is an estimate, so test it first':'Swapped. '+p.weight+'kg is based on your '+(L?fd(L.date):'last')+' session');
+};
 var _save=saveSession;
 saveSession=function(){
   if(!_activeSession||!live)return;
@@ -658,6 +687,30 @@ var HKTrain=window.HKTrain={
     sheet(ex.name,'<p>'+esc(p.why)+'</p>'+(p.weight?'<p><b>Today:</b> '+p.weight+'kg for '+p.reps.join(', ')+'.'+(pl?'<br>'+pl+'.':'')+'</p>':'')+'<button type="button" class="hkx-link" onclick="showRatingRule()">How progression works</button>');
   },
   edit:function(ei,i){var s=setOf(ei,i);s.w=$('w-'+ei+'-'+i).value;s.r=$('r-'+ei+'-'+i).value;$('pl-'+ei).textContent=plates(parseFloat(s.w)||0,_activeSession.exercises[ei].name);saveDraft();},
+  light:function(ei){
+    var ex=_activeSession.exercises[ei], a=live.ex[ex.name].sets, todo=a.filter(function(x){return !x.done;}), from=parseFloat((todo[0]||a[a.length-1]).w)||0;
+    if(!from){toast('Add the weight first');return;} var up=stepUp(ex,from);
+    if(todo.length){todo.forEach(function(x){x.w=up;if(parseInt(x.r,10)>ex.repHigh)x.r=ex.repHigh;});toast('Up to '+up+'kg for the sets you have left');}
+    else{a.forEach(function(x){x.rate='easy';});toast('Noted. You’ll go up next time');}
+    renderSessionExerciseList();
+  },
+  stack:function(ei){
+    var ex=_activeSession.exercises[ei], k=stackOf(ex.name)||{w:[],add:[]};
+    sheet('Machine weights','<p>'+esc(ex.name)+', '+esc(gym().name)+'</p><label class="hkx-lab">Weights on the stack (kg)<input class="hkx-in" id="st-w" inputmode="text" placeholder="39, 46, 53" value="'+k.w.join(', ')+'" oninput="HKTrain.stackShow()"></label><p class="hkx-s">Three in a row is enough. The rest is filled in with the same gaps.</p><label class="hkx-lab">Add-on plates (kg), if it has any<input class="hkx-in" id="st-a" inputmode="text" placeholder="2.5, 2.5" value="'+(k.add||[]).join(', ')+'" oninput="HKTrain.stackShow()"></label><p class="hkx-s" id="st-p" role="status"></p><button type="button" class="hkx-btn hkx-wide" onclick="HKTrain.stackSave('+ei+')">Save weights</button>'+(stackOf(ex.name)?'<button type="button" class="hkx-link" onclick="HKTrain.stackSave('+ei+',true)">Remove these weights</button>':''));
+    HKTrain.stackShow();
+  },
+  stackRead:function(){
+    function n(id){return $(id).value.split(/[,;\s]+/).map(Number).filter(function(x){return x>0&&x<=500;});}
+    return {w:n('st-w').sort(function(a,b){return a-b;}).filter(function(x,i,a){return !i||x!==a[i-1];}),add:n('st-a').slice(0,4)};
+  },
+  stackShow:function(){var k=HKTrain.stackRead();$('st-p').textContent=k.w.length<2?'':'You can make: '+choices(k).filter(function(x){return x>=k.w[0]-0.01&&x<=k.w[k.w.length-1]+0.01;}).slice(0,16).join(', ')+'kg';},
+  stackSave:function(ei,drop){
+    var ex=_activeSession.exercises[ei], g=gym(), k=drop?null:HKTrain.stackRead(), st=live.ex[ex.name]; if(k&&k.w.length<2){toast('Add at least two weights');return;}
+    g.stacks=g.stacks||{}; if(k)g.stacks[ex.name.toLowerCase()]=k;else delete g.stacks[ex.name.toLowerCase()]; saveCfg();
+    if(st&&!st.sets.some(function(x){return x.done;}))delete live.ex[ex.name];   // nothing lifted yet, so suggest again
+    else if(st&&k)st.sets.forEach(function(x){if(!x.done&&parseFloat(x.w)>0)x.w=atMost(choices(k),parseFloat(x.w));});
+    close(); renderSessionExerciseList(); toast(k?'Machine weights saved':'Removed');
+  },
   tick:function(ei,i){mark(ei,i,!setOf(ei,i).done);},
   addSet:function(ei,d){var a=live.ex[_activeSession.exercises[ei].name].sets,l=a[a.length-1];if(d>0)a.push({w:l.w,r:l.r,rate:'',done:false});else if(a.length>1&&!l.done)a.pop();else{toast(l.done?'Untick the last set first':'One set is the minimum');return;}renderSessionExerciseList();},
   unskip:function(ei){live.ex[_activeSession.exercises[ei].name].skip=false;renderSessionExerciseList();},
@@ -694,7 +747,7 @@ var HKTrain=window.HKTrain={
     $('im-p').innerHTML=r.days.length?r.days.map(function(d){return '<h4>'+esc(d.name)+'</h4>'+d.exercises.map(function(e){return '<div class="hkx-row hkx-line"><span>'+esc(e.name)+'</span><small>'+e.sets+' × '+e.repLow+(e.repHigh!==e.repLow?'–'+e.repHigh:'')+'</small></div>';}).join('');}).join('')+(r.skipped.length?'<p class="hkx-s">Not recognised, so left out: '+r.skipped.map(esc).join(', ')+'. You can add them as your own exercises.</p>':'')+'<button type="button" class="hkx-btn hkx-wide" onclick="HKTrain.useRoutine()">Use this routine</button>':'<p class="hkx-s">No exercises recognised. Put one on each line.</p>';
   },
   useRoutine:function(){if(!pending||!pending.length)return;cfg.routine=pending;cfg.split='mine';close();refresh(true);toast('Routine ready');},
-  _test:{next:next,plates:plates,recovery:recovery,parse:parseRoutine,strength:strength,cfg:cfg,warmups:warmups}
+  _test:{next:next,plates:plates,recovery:recovery,parse:parseRoutine,strength:strength,choices:choices,goal:goalLine,cfg:cfg,warmups:warmups}
 };
 
 document.head.insertAdjacentHTML('beforeend','<style>'+
@@ -706,10 +759,10 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '.hkx-chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}.hkx-setup{display:flex;justify-content:space-between;align-items:center;gap:10px;width:calc(100% - 32px);margin:0 16px 10px;min-height:46px;padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--rs);color:var(--text);font:600 13px var(--hk-font-body);text-align:left;cursor:pointer}.hkx-setup b{color:var(--accent)}'+
 '.hkx-note{margin:0 16px 10px;font-size:12px;color:var(--text2);line-height:1.5}'+
 '.hkx-tag{background:none;text-align:left;cursor:pointer;min-height:32px}'+
-'.hkx-set{display:grid;grid-template-columns:20px 1fr 1fr 52px;gap:7px;align-items:center;padding:6px 0;border-top:1px solid var(--border)}.hkx-set .set-inp{min-height:44px;font-size:16px}.hkx-set .rate-row{grid-column:2/-1;display:none}.hkx-set.done .rate-row{display:flex}.hkx-set .rate-btn{min-height:40px;font-size:12px}'+
+'.hkx-set{display:grid;grid-template-columns:20px 1fr 1fr 52px;gap:7px;align-items:center;padding:6px 0;border-top:1px solid var(--border)}.hkx-set .set-inp{min-height:44px;font-size:16px}'+
 '.hkx-tick{height:44px;border-radius:var(--rs);border:1px solid var(--border2);background:var(--card);color:var(--text3);font-size:18px;font-weight:800;cursor:pointer}.hkx-set.done .hkx-tick{background:var(--accent);border-color:var(--accent);color:var(--hk-accent-ink)}'+
 '.hkx-slot{font-size:11px;color:var(--text2);margin-bottom:2px}.log-ex .log-ex-name{font-size:15px}.log-ex .log-ex-target{font-size:12px;color:var(--text2);margin-top:2px}.log-ex .ex-note{font-size:11px}'+
-'.hkx-warm{font-size:12px;color:var(--text2);padding:2px 0 5px}.hkx-warm:empty{display:none}.hkx-sslabel{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px}.log-ex.hkx-ssA{border-color:var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}.log-ex.hkx-ssB{border-color:var(--accent);border-top:0;border-top-left-radius:0;border-top-right-radius:0}'+
+'.hkx-goal{font-size:12.5px;color:var(--text);margin-top:4px}.hkx-goal:empty{display:none}.hkx-warm{font-size:12px;color:var(--text2);padding:2px 0 5px}.hkx-warm:empty{display:none}.hkx-sslabel{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:8px}.log-ex.hkx-ssA{border-color:var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}.log-ex.hkx-ssB{border-color:var(--accent);border-top:0;border-top-left-radius:0;border-top-right-radius:0}'+
 '.hkx-acts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}.hkx-acts button,.hkx-acts a{background:none;border:0;color:var(--text2);text-decoration:none;font:600 12.5px var(--hk-font-body);padding:12px 0;cursor:pointer}'+
 '.hkx-bar{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:12.5px;color:var(--text)}.hkx-bar span{width:96px}.hkx-bar i{flex:1;height:7px;border-radius:4px;background:var(--bg3);overflow:hidden}.hkx-bar i b{display:block;height:7px;border-radius:4px}.hkx-bar em{width:46px;text-align:right;font-style:normal;color:var(--text2)}'+
 '.hkx-big{font:800 34px var(--hk-font-display);margin-bottom:6px}.hkx-big small{font-size:14px}'+
