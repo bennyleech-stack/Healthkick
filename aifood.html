@@ -335,11 +335,11 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
     <div class="coffee-row">
       <div class="coffee-btn" onclick="quickLog({name:'Soy Flat White',calories:120,protein:6,carbs:10,fat:5,fibre:0})">
         <div class="coffee-icon">&#9749;</div>
-        <div class="coffee-body"><div class="coffee-name">Soy Flat White</div><div class="coffee-kcal">120 kcal</div></div>
+        <div class="coffee-body"><div class="coffee-name">Soy Flat White</div><div class="coffee-kcal">120 kcal, 200ml water</div></div>
       </div>
       <div class="coffee-btn" onclick="quickLog({name:'Long Black',calories:5,protein:0,carbs:0.5,fat:0,fibre:0})">
         <div class="coffee-icon">&#9749;</div>
-        <div class="coffee-body"><div class="coffee-name">Long Black</div><div class="coffee-kcal">5 kcal</div></div>
+        <div class="coffee-body"><div class="coffee-name">Long Black</div><div class="coffee-kcal">5 kcal, 240ml water</div></div>
       </div>
     </div>
     <div id="fuel-plan-section" style="display:none">
@@ -475,7 +475,19 @@ function load(){try{const d=localStorage.getItem(KEY);return d?JSON.parse(d):{};
 function save(s){try{const{dd:_a,cm:_b,...c}=s;localStorage.setItem(KEY,JSON.stringify(c));}catch(e){toast('Storage error');}}
 function getMeals(d){const s=load();return(s.meals&&s.meals[d])||[];}
 function addMeal(m){const s=load();if(!s.meals)s.meals={};const d=td();if(!s.meals[d])s.meals[d]=[];s.meals[d].push(m);save(s);render();}
-function delMeal(date,id){const s=load();if(!s.meals||!s.meals[date])return;s.meals[date]=s.meals[date].filter(m=>m.id!==id);save(s);render();toast('Removed');}
+function delMeal(date,id){
+  const s=load();if(!s.meals||!s.meals[date])return;
+  const gone=s.meals[date].find(m=>m.id===id);
+  if(gone&&gone.water&&s.water)s.water[date]=Math.max(0,(s.water[date]||0)-gone.water);
+  s.meals[date]=s.meals[date].filter(m=>m.id!==id);save(s);render();toast(gone&&gone.water?'Removed, with its '+gone.water+'ml of water':'Removed');
+}
+// The two quick-add coffees also count as water, in ml. The meal remembers how much, so deleting it takes it back off.
+const COFFEE_ML={'soy flat white':200,'long black':240};
+function countWater(s,date,name){
+  const ml=COFFEE_ML[String(name||'').toLowerCase().trim()];if(!ml)return 0;
+  s.water=s.water||{};s.water[date]=(s.water[date]||0)+ml;
+  const day=s.meals[date];day[day.length-1].water=ml;return ml;
+}
 
 // ── Camera & photo state ─────────────────────────────────────
 let _photoBase64 = null; // current captured photo
@@ -933,7 +945,8 @@ function confirmLog(){
     calories:_pending.calories,protein:_pending.protein||0,
     carbs:_pending.carbs||0,fat:_pending.fat||0,fibre:_pending.fibre||0
   });
-  save(s);closeSheet();render();toast('Logged \u2713');
+  const ml=countWater(s,targetDate,_pending.description);
+  save(s);closeSheet();render();toast(ml?'Logged, plus '+ml+'ml of water':'Logged \u2713');
 }
 
 // ── Food emoji ────────────────────────────────────────────────
@@ -1009,7 +1022,8 @@ function instantLog(meal){
     fat:meal.fat||0,
     fibre:meal.fibre||0,
   });
-  save(s);render();toast('✓ '+meal.description.slice(0,30)+' logged');
+  const ml=countWater(s,targetDate,meal.description);
+  save(s);render();toast('✓ '+meal.description.slice(0,30)+' logged'+(ml?', plus '+ml+'ml of water':''));
 }
 
 // ── Fuel plan quick-log ──────────────────────────────────────
