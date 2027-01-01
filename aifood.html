@@ -321,6 +321,8 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
   </div>
 
   <div id="scroll">
+    <div class="sec-hdr"><div class="sec-title">My meals</div></div>
+    <div id="saved-list" style="padding:0 20px"></div>
     <!-- QUICK RELOG — instant, no AI tokens -->
     <div id="quick-relog-section" style="display:none">
       <div class="sec-hdr" style="display:flex;align-items:center;justify-content:space-between">
@@ -340,11 +342,6 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
         <div class="coffee-body"><div class="coffee-name">Long Black</div><div class="coffee-kcal">5 kcal</div></div>
       </div>
     </div>
-    <div class="sec-hdr">
-      <div class="sec-title">&#x2B50; Saved</div>
-      <button onclick="renderSaved()" id="saved-refresh" style="font-size:12px;color:var(--text2);background:none;border:none;cursor:pointer;font-family:var(--hk-font-body);font-weight:700;">Refresh</button>
-    </div>
-    <div id="saved-list" style="padding:0 20px"></div>
     <div id="fuel-plan-section" style="display:none">
       <div class="sec-hdr"><div class="sec-title">&#x1F37D;&#xFE0F; From your meal plan</div></div>
       <div id="fuel-plan-card" style="padding:0 20px 4px"></div>
@@ -386,7 +383,7 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
         <div id="est-detail" style="font-size:12px;color:var(--text3);padding:0 14px 6px;line-height:1.4;min-height:14px"></div>
       <button class="est-dismiss" onclick="clearEst()">&#10005;</button>
       </div>
-      <button onclick="saveEstimateAsFavourite()" class="save-fav-btn">&#x2B50; Save to Favourites</button>
+      <button onclick="saveEstimateAsFavourite()" class="save-fav-btn">&#x2B50; Save to My meals</button>
     </div>
   </div>
 </div>
@@ -460,6 +457,7 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
 
 <div class="toast" id="toast"></div>
 
+<script src="hk-meals.js"></script>
 <script>
 const KEY='ft6';
 const API_KEY_STORE='hk_api_key';
@@ -1274,7 +1272,7 @@ function saveEstimateAsFavourite(){
   const s=load();
   if(!s.savedMeals)s.savedMeals=[];
   const name=_est.description.slice(0,80);
-  if(s.savedMeals.some(m=>m.name===name)){toast('Already in favourites');return;}
+  if(s.savedMeals.some(m=>m.name===name)){toast('Already in My meals');return;}
   s.savedMeals.push({
     id:Date.now(),name,
     calories:_est.calories,protein:_est.protein,
@@ -1283,50 +1281,16 @@ function saveEstimateAsFavourite(){
   });
   save(s);
   renderSaved();
-  toast('⭐ Saved to favourites');
+  toast('Saved to My meals');
 }
 
-function logSavedMeal(id){
-  const s=load();
-  const m=(s.savedMeals||[]).find(x=>x.id===id);if(!m)return;
-  const now=new Date();
-  addMeal({
-    id:Date.now(),type:_tab,
-    time:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),
-    description:m.name,calories:m.calories,
-    protein:m.protein||0,carbs:m.carbs||0,fat:m.fat||0,fibre:m.fibre||0
-  });
-  toast('Logged ✓');
-}
-
-function deleteSavedMeal(id){
-  const s=load();
-  s.savedMeals=(s.savedMeals||[]).filter(m=>m.id!==id);
-  save(s);renderSaved();toast('Removed from favourites');
-}
-
-function renderSaved(){
-  const s=load();
-  const saved=s.savedMeals||[];
-  const el=document.getElementById('saved-list');if(!el)return;
-  if(!saved.length){
-    el.innerHTML='<div class="empty-msg" style="padding:10px 0">No saved meals yet — estimate a meal and tap ⭐ Save</div>';
-    return;
-  }
-  el.innerHTML='<div class="saved-chips">'+saved.map(m=>`
-    <div class="saved-chip" onclick="logSavedMeal(${m.id})">
-      <div>
-        <div class="saved-chip-name">${m.name.length>28?m.name.slice(0,28)+'…':m.name}</div>
-        <div class="saved-chip-cal">${m.calories} kcal &middot; P${m.protein}g</div>
-      </div>
-      <button class="saved-chip-del" onclick="event.stopPropagation();deleteSavedMeal(${m.id})">&#xD7;</button>
-    </div>`).join('')+'</div>';
-}
+function renderSaved(){HKMeals.draw();}
 
 // ── Init ──────────────────────────────────────────────────────
 window.addEventListener('focus',render);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 updateKeyBtn();
+HKMeals.init();
 setTab(smartTab()); // sets _tab AND highlights the correct tab button
 
 function smartTab(){const h=new Date().getHours();if(h>=5&&h<11)return'Breakfast';if(h>=11&&h<14)return'Lunch';if(h>=14&&h<17)return'Snack';if(h>=17&&h<22)return'Dinner';return'Snack';}
