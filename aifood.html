@@ -72,7 +72,22 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
 .mac-bar{position:absolute;bottom:0;left:0;right:0;height:2px}
 
 /* ── MEAL TABS ───────────────────────────────────────────────── */
-.meal-sel{display:flex;gap:7px;padding:12px 16px 0;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.day{margin:14px 16px 4px;padding:2px 14px;border:1px solid var(--border);border-radius:var(--hk-r-md);background:var(--card)}
+.day summary{display:flex;align-items:center;gap:10px;min-height:46px;cursor:pointer;list-style:none;font-size:15px;font-weight:700}
+.day summary::-webkit-details-marker{display:none}
+.day summary::after{content:'';width:8px;height:8px;border:solid var(--text3);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 3px 0 0;flex-shrink:0}
+.day[open] summary::after{transform:rotate(225deg);margin-top:4px}
+#day-left{margin-left:auto;text-align:right;font-size:12px;font-weight:600;color:var(--text2)}
+.day-h{display:flex;justify-content:space-between;padding:10px 0 2px;border-top:1px solid var(--border);font-size:12.5px;font-weight:700;color:var(--accent)}
+.day-h span+span{color:var(--text2);font-weight:600}
+.day-r{display:flex;align-items:center;gap:6px}
+.day-o{flex:1;min-width:0;padding:6px 0;min-height:44px;text-align:left;background:none;border:0;color:var(--text);font-family:var(--hk-font-body)}
+button.day-o{cursor:pointer}
+.day-o b{display:block;font-size:13.5px;font-weight:600;line-height:1.3}
+.day-o span{display:block;font-size:12px;color:var(--text2);margin-top:1px}
+.day-x{width:44px;height:44px;margin-right:-12px;background:none;border:0;color:var(--text3);font-size:20px;cursor:pointer}
+.day-e{padding:4px 0 14px;font-size:13px;color:var(--text2)}
+.meal-sel{display:flex;gap:7px;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 16px 8px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
 .meal-sel::-webkit-scrollbar{display:none}
 .msel{
   display:flex;flex-direction:column;align-items:center;
@@ -311,7 +326,13 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
     <div class="mac"><div class="mac-val" style="color:var(--orange)" id="m-fat">0g</div><div class="mac-lbl">fat</div><div class="mac-bar" style="background:var(--orange)"></div></div>
   </div>
 
-  <div class="meal-sel">
+
+  <div id="scroll">
+    <details class="day" id="day" open>
+      <summary><span id="logged-title">Logged today</span><span id="day-left"></span></summary>
+      <div id="logged-list"></div>
+    </details>
+  <div class="meal-sel" aria-label="Meal to add to">
     <div class="msel active" id="msel-Breakfast" onclick="setTab('Breakfast')"><div class="msel-icon">&#9728;&#65039;</div><div class="msel-name">Breakfast</div><div class="msel-count" id="mc-Breakfast">0 logged</div></div>
     <div class="msel" id="msel-Lunch" onclick="setTab('Lunch')"><div class="msel-icon">&#129367;</div><div class="msel-name">Lunch</div><div class="msel-count" id="mc-Lunch">0 logged</div></div>
     <div class="msel" id="msel-Dinner" onclick="setTab('Dinner')"><div class="msel-icon">&#127769;</div><div class="msel-name">Dinner</div><div class="msel-count" id="mc-Dinner">0 logged</div></div>
@@ -319,8 +340,6 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
     <div class="msel" id="msel-Pre-Workout" onclick="setTab('Pre-Workout')"><div class="msel-icon">&#128267;</div><div class="msel-name">Pre-WO</div><div class="msel-count" id="mc-Pre-Workout">0 logged</div></div>
     <div class="msel" id="msel-Post-Workout" onclick="setTab('Post-Workout')"><div class="msel-icon">&#128170;</div><div class="msel-name">Post-WO</div><div class="msel-count" id="mc-Post-Workout">0 logged</div></div>
   </div>
-
-  <div id="scroll">
     <div class="sec-hdr"><div class="sec-title">My meals</div></div>
     <div id="saved-list" style="padding:0 20px"></div>
     <!-- QUICK RELOG — instant, no AI tokens -->
@@ -348,9 +367,6 @@ html,body{position:fixed;inset:0;background:var(--bg);color:var(--text);font-fam
     </div>
     <div class="sec-hdr"><div class="sec-title" id="recent-title">Recent Breakfasts</div></div>
     <div class="recent-list" id="recent-list"></div>
-    <div class="sec-hdr"><div class="sec-title" id="logged-title">Logged Today</div></div>
-    <div class="logged-list" id="logged-list"></div>
-  <div id="alcohol-today" style="display:none;background:var(--card);border:1px solid var(--border);border-left:3px solid var(--orange);border-radius:var(--rs);padding:10px 14px;margin:10px 16px 0"></div>
   </div>
 
   <div class="bottom">
@@ -1101,6 +1117,22 @@ function logFuelMeal(meal){
 }
 
 // ── Render ────────────────────────────────────────────────────
+// The whole day in one list, grouped by meal. Drinks come from the Drinks app, so they can't be changed here.
+function renderDay(d,meals,T,isT){
+  const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const order=['Breakfast','Pre-Workout','Post-Workout','Lunch','Snack','Dinner','Alcohol'],names={'Pre-Workout':'Pre-workout','Post-Workout':'Post-workout',Snack:'Snacks',Alcohol:'Drinks'};
+  const g=load().goals||{},kc=Math.round((+g.calories||0)-T.c),pr=Math.round((+g.protein||0)-T.p);
+  document.getElementById('logged-title').textContent=isT?'Logged today':'Logged '+fds(d);
+  document.getElementById('day-left').textContent=!g.calories?'':(kc>=0?kc.toLocaleString()+' kcal left':Math.abs(kc).toLocaleString()+' kcal over')+(g.protein&&pr>0?', '+pr+'g protein to go':'');
+  const groups=order.map(t=>[names[t]||t,meals.filter(m=>m.type===t),t==='Alcohol']);
+  groups.push(['Other',meals.filter(m=>!order.includes(m.type)),false]);
+  document.getElementById('logged-list').innerHTML=groups.filter(x=>x[1].length).map(([name,list,fixed])=>`
+    <div class="day-h"><span>${esc(name)}</span><span>${Math.round(list.reduce((a,m)=>a+(+m.calories||0),0)).toLocaleString()} kcal</span></div>`+list.map(m=>{
+      const body=`<b>${esc(m.description)}</b><span>${m.time?esc(m.time)+', ':''}${Math.round(m.calories||0)} kcal${fixed?'':', '+Math.round(m.protein||0)+'g protein'}</span>`;
+      return fixed?`<div class="day-r"><div class="day-o">${body}</div></div>`:`<div class="day-r"><button type="button" class="day-o" onclick="openEdit('${d}',${m.id})">${body}</button><button type="button" class="day-x" aria-label="Delete ${esc(m.description)}" onclick="delMeal('${d}',${m.id})">&#215;</button></div>`;
+    }).join('')).join('')||'<div class="day-e">Nothing logged yet. Pick a meal below to add one.</div>';
+}
+
 function render(){
   const d=vd(),meals=getMeals(d),isT=isToday();
   renderFuelPlanCard();
@@ -1109,11 +1141,11 @@ function render(){
   dayEl.textContent=isT?new Date().toLocaleDateString('en-GB',{weekday:'long'}):fd(d);
   dayEl.style.color=isT?'var(--accent)':'var(--text3)';
 
-  const T=meals.reduce((a,m)=>({c:a.c+m.calories,p:a.p+m.protein,b:a.b+m.carbs,f:a.f+m.fat}),{c:0,p:0,b:0,f:0});
-  document.getElementById('m-cal').textContent=T.c||0;
-  document.getElementById('m-pro').textContent=(T.p||0)+'g';
-  document.getElementById('m-carb').textContent=(T.b||0)+'g';
-  document.getElementById('m-fat').textContent=(T.f||0)+'g';
+  const T=meals.reduce((a,m)=>({c:a.c+(+m.calories||0),p:a.p+(+m.protein||0),b:a.b+(+m.carbs||0),f:a.f+(+m.fat||0)}),{c:0,p:0,b:0,f:0});
+  document.getElementById('m-cal').textContent=Math.round(T.c)||0;
+  document.getElementById('m-pro').textContent=(Math.round(T.p)||0)+'g';
+  document.getElementById('m-carb').textContent=(Math.round(T.b)||0)+'g';
+  document.getElementById('m-fat').textContent=(Math.round(T.f)||0)+'g';
 
   ['Breakfast','Lunch','Dinner','Snack','Pre-Workout','Post-Workout'].forEach(t=>{
     const count=meals.filter(m=>m.type===t).length;
@@ -1141,45 +1173,7 @@ function render(){
       </div>`).join('');
   }
 
-  const logged=meals.filter(m=>m.type===_tab);
-  document.getElementById('logged-title').textContent=isT?'Logged Today':'Logged '+fds(d);
-  const lEl=document.getElementById('logged-list');
-  if(!logged.length){
-    lEl.innerHTML='<div class="empty-msg">Nothing logged yet</div>';
-  } else {
-    lEl.innerHTML=logged.map(m=>`
-      <div class="logged-item" onclick="openEdit('${d}',${m.id})" style="cursor:pointer">
-        <div class="li-icon">${foodEmoji(m.description)}</div>
-        <div style="flex:1;min-width:0">
-          <div class="li-name">${m.description}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:1px">${m.time||''} &middot; tap to edit</div>
-        </div>
-        <div class="li-cal">${m.calories}</div>
-        <button class="li-del" onclick="event.stopPropagation();delMeal('${d}',${m.id})">&#215;</button>
-      </div>`).join('');
-  }
-  // Show Alcohol entries from Drinks app (read-only — managed in Drinks app)
-  const alcMeals=meals.filter(m=>m.type==='Alcohol');
-  const alcEl=document.getElementById('alcohol-today');
-  if(alcEl){
-    if(alcMeals.length){
-      const alcCal=alcMeals.reduce((a,m)=>a+m.calories,0);
-      const alcStd=alcMeals.reduce((a,m)=>a+(m.std||0),0);
-      alcEl.style.display='block';
-      alcEl.innerHTML=`<div style="font-size:12px;color:var(--text2);font-weight:700;margin-bottom:8px">🍺 Drinks Today</div>`+
-        alcMeals.map(m=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px">
-          <span style="color:var(--text2)">${m.description}</span>
-          <span style="font-family:var(--hk-font-mono);color:var(--orange)">${m.calories} kcal</span>
-        </div>`).join('')+
-        `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:11px;color:var(--text3)">
-          <span>${alcMeals.length} drink${alcMeals.length!==1?'s':''} &middot; ${alcStd.toFixed(1)} std</span>
-          <span style="color:var(--orange)">${alcCal} kcal total</span>
-        </div>`;
-    } else {
-      alcEl.style.display='none';
-    }
-  }
-
+  renderDay(d,meals,T,isT);
   document.getElementById('est-tab-lbl').textContent=_tab;
   renderSaved();
   // Quick relog — show all recent foods from history (no AI needed)
@@ -1304,6 +1298,7 @@ function renderSaved(){HKMeals.draw();}
 window.addEventListener('focus',render);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 updateKeyBtn();
+(function(){const d=document.getElementById('day');try{d.open=localStorage.getItem('hk_food_day')!=='shut';}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem('hk_food_day',d.open?'open':'shut');}catch(e){}});})();
 HKMeals.init();
 setTab(smartTab()); // sets _tab AND highlights the correct tab button
 
