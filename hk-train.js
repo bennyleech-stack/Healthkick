@@ -63,7 +63,7 @@ function clone(o){return JSON.parse(JSON.stringify(o));}
 function round1(n){return Math.round(n*100)/100;}
 
 function newGym(name){return {name:name,equip:Object.keys(EQUIP),bar:20,plates:[25,20,15,10,5,2.5,1.25],dbStep:2.5};}
-var cfg=Object.assign({v:1,split:'ppl',goal:'muscle',minutes:60,gym:0,gyms:[newGym('My gym')],avoid:{},pairs:{},autoPair:false,custom:[],routine:[],smart:null},read(CFG_KEY)||{});
+var cfg=Object.assign({v:1,split:'ppl',goal:'muscle',minutes:60,gym:0,gyms:[newGym('My gym')],avoid:{},pairs:{},autoPair:false,abs:true,custom:[],routine:[],smart:null},read(CFG_KEY)||{});
 if(!cfg.gyms||!cfg.gyms.length)cfg.gyms=[newGym('My gym')];
 function gym(){return cfg.gyms[cfg.gym]||cfg.gyms[0];}
 if(!cfg.stackSeed){cfg.stackSeed=1;gym().stacks=Object.assign({'machine shoulder press':{w:[39,46,53],add:[2.5,2.5]}},gym().stacks);}
@@ -73,7 +73,7 @@ function saveCfg(){cfg.rotation=ROTATION_ORDER.slice();write(CFG_KEY,cfg);}
 [['flat_press','Push-Up',8,20],['vertical_press','Pike Push-Up',6,15],['row_support','Inverted Row',6,15],['row_heavy','Band Row',12,20],
  ['squat_pattern','Bodyweight Squat',15,30],['lunge_pattern','Bodyweight Split Squat',8,20],['hinge_pattern','DB Romanian Deadlift',8,12,2.5],
  ['hinge_pattern','Single-Leg Hip Hinge',10,15],['hip_extension','Single-Leg Glute Bridge',10,20],['knee_flexion','Sliding Leg Curl',6,15],
- ['calf','Single-Leg Calf Raise',10,25],['triceps_pushdown','Diamond Push-Up',6,15],['core','Plank Shoulder Tap',10,20],
+ ['calf','Single-Leg Calf Raise',10,25],['triceps_pushdown','Diamond Push-Up',6,15],['core','Plank Shoulder Tap',10,20],['core','Reverse Crunch',12,20],
  ['lateral_delt','Band Lateral Raise',12,25],['biceps_neutral','Band Curl',12,25],['vertical_pull','Band Pulldown',12,20]
 ].forEach(function(a){addToLibrary(a[0],{name:a[1],repLow:a[2],repHigh:a[3],inc:a[4]||0});});
 function addToLibrary(slot,o){
@@ -87,7 +87,7 @@ function equipOf(name){
   if(/^band |band pull/i.test(name))return 'band';
   if(/hammer strength/i.test(name))return 'plate';
   if(/smith/i.test(name))return 'smith';
-  if(/push-up|^pull-up|bodyweight|single-leg|inverted row|sliding|plank|hanging|tibialis|eccentrics/i.test(name))return 'body';
+  if(/push-up|^pull-up|bodyweight|single-leg|inverted row|sliding|plank|hanging|reverse crunch|tibialis|eccentrics/i.test(name))return 'body';
   if(/\bdb\b|dumbbell|goblet|arnold|hammer curl|split squat|lunge|step-up/i.test(name))return 'dumbbell';
   if(/barbell|back squat|front squat|deadlift|good morning|hip thrust|\bt-bar|ez-bar|skull/i.test(name))return 'barbell';
   if(/cable|pulldown|face pull|pushdown|rope/i.test(name))return 'cable';
@@ -151,6 +151,25 @@ function smartPick(){
   cfg.smart={date:td(),n:n,ex:ex}; return clone(ex);
 }
 
+/* ---------- abs, only when they're due ----------
+   Due means none in the last two days and fewer than three times in the last seven.
+   Skipping them leaves them due, so they come back next session. */
+var CORE=/crunch|knee raise|leg raise|plank|sit-?up|ab wheel|rollout|dead bug|pallof/i;
+function isCore(e){return (e.slot||slotOfName(e.name))==='core'||CORE.test(e.name||'');}
+function absInfo(){
+  var days=[],name=null;
+  workouts().forEach(function(w){var e=w.exercises.find(function(x){return isCore(x)&&(x.sets||[]).some(function(y){return y.reps>0;});});if(e){name=name||e.name;if(days.indexOf(w.date)<0)days.push(w.date);}});
+  var gap=days.length?daysBetween(days[0],td()):null;
+  return {last:days[0]||null,name:name,due:gap===null||gap>=2&&days.filter(function(d){return daysBetween(d,td())<7;}).length<3};
+}
+function absPick(last){return choose('core',last?[last]:[])||choose('core',[]);}
+var _apply=applyOverridesToExercises;
+applyOverridesToExercises=function(slot,base){
+  var a=cfg.abs&&!base.some(isCore)?absInfo():null, o=a&&a.due?absPick(a.name):null;
+  if(o)base=base.concat([Object.assign(build('core',3,o),{abs:true,note:a.last?'Abs are due. Last done '+fd(a.last)+'.':'Abs are due. None logged yet.'})]);
+  return _apply(slot,base);
+};
+
 /* ---------- shaping a session to goal, gym, time ---------- */
 function restSec(ex){return parseRestSeconds(ex.rest)||20;}
 function minutesFor(list){
@@ -174,12 +193,13 @@ function trim(list,limit){
   var guard=60;
   function lastWhere(f){for(var i=list.length-1;i>=0;i--)if(f(list[i]))return i;return -1;}
   while(minutesFor(list)>limit+4&&guard--){
-    var small=function(e){return !COMPOUND[e.slot]&&!e.prehab&&!e.added;}, i;
+    var small=function(e){return !COMPOUND[e.slot]&&!e.prehab&&!e.added&&!e.abs;}, i;
     if((i=lastWhere(function(e){return small(e)&&e.effectiveSets>2;}))>-1)list[i].effectiveSets--;
+    else if((i=lastWhere(function(e){return e.abs&&e.effectiveSets>2;}))>-1)list[i].effectiveSets--;   // abs give way before a big lift does
     else if((i=lastWhere(function(e){return COMPOUND[e.slot]&&!e.added&&e.effectiveSets>3;}))>-1)list[i].effectiveSets--;
     else if((i=lastWhere(function(e){return e!==list[0]&&COMPOUND[e.slot]&&!e.added&&e.effectiveSets>2;}))>-1)list[i].effectiveSets--;
     else if(list.length>3&&(i=lastWhere(small))>-1)list.splice(i,1);
-    else if(list.length>3&&(i=lastWhere(function(e){return !e.added&&!e.prehab;}))>-1)list.splice(i,1);
+    else if(list.length>3&&(i=lastWhere(function(e){return !e.added&&!e.prehab&&!e.abs;}))>-1)list.splice(i,1);
     else break;
   }
 }
@@ -206,6 +226,7 @@ getSetsForSession=function(name,week){
     list.push(ex);
   });
   pairUp(list,name); trim(list,cfg.minutes); list.forEach(function(e){delete e.ss;}); pairUp(list,name);
+  if(list.some(function(e){return e.abs;}))notes.push('abs');
   return Object.assign({},base,{exercises:list,isShort:false,notes:notes,minutes:minutesFor(list)});
 };
 isShortToday=function(){return false;};
@@ -526,7 +547,7 @@ renderSessionExerciseList=function(){
       (ei<list.length-1&&ex.ss!=='B'?'<button type="button" onclick="HKTrain.pair('+ei+')">'+(ex.ss==='A'?'Unpair':'Superset')+'</button>':'')+
       (loaded(ex.name)?'<button type="button" onclick="HKTrain.light('+ei+')">Too light</button>':'')+(/machine|cable/.test(equipOf(ex.name))?'<button type="button" onclick="HKTrain.stack('+ei+')">Machine weights</button>':'')+
       '<button type="button" onclick="skipExercise('+ei+')">Skip</button><a href="'+esc(link)+'" target="_blank" rel="noopener">How to</a></div>')+'</div>';
-  }).join('')+'<button class="extra-ex-btn" onclick="openExtraModal()">+ Extra</button><button class="cardio-ex-btn" onclick="openCardioModal()">+ Cardio finisher</button><button class="add-ex-btn" onclick="openAddModal(true)">+ Add an exercise</button>';
+  }).join('')+'<button class="extra-ex-btn" onclick="openExtraModal()">+ Extra</button><button class="cardio-ex-btn" onclick="openCardioModal()">+ Cardio finisher</button>'+(list.some(isCore)?'':'<button class="cardio-ex-btn" onclick="HKTrain.abs()">+ Abs finisher</button>')+'<button class="add-ex-btn" onclick="openAddModal(true)">+ Add an exercise</button>';
   count(); saveDraft();
 };
 function count(){
@@ -584,7 +605,7 @@ renderToday=function(){
   if(cfg.avoid&&Object.keys(cfg.avoid).length&&daysBetween(cfg.avoidAsked||td(),td())>=14)h+='<div class="hkx-card">Still avoiding '+Object.keys(cfg.avoid).map(function(k){return AVOID[k][0].toLowerCase();}).join(', ')+'?<div style="margin-top:8px"><button type="button" class="hkx-btn" onclick="HKTrain.stillAvoid()">Yes, keep it</button> <button type="button" class="hkx-link" onclick="HKTrain.setup()">Change</button></div></div>';
   h+='<div class="hkx-times" role="group" aria-label="Session length">'+[30,45,60,75].map(function(m){return '<button type="button" aria-pressed="'+(m===cfg.minutes)+'" onclick="HKTrain.set(\'minutes\','+m+')">'+m+' min</button>';}).join('')+'</div>'+
      '<button type="button" class="hkx-setup" onclick="HKTrain.setup()"><span>'+SPLITS[cfg.split][0]+' · '+esc(gym().name)+'</span><b>Change</b></button>';
-  var N={gym:'Some exercises were changed to suit '+esc(gym().name)+'.',avoid:'Adjusted for the movements you’re avoiding.',game:'Leg work left out because you have a game within two days.'};
+  var N={gym:'Some exercises were changed to suit '+esc(gym().name)+'.',avoid:'Adjusted for the movements you’re avoiding.',game:'Leg work left out because you have a game within two days.',abs:'Abs are due, so they’re at the end today.'};
   h+=data.notes.map(function(k){return '<div class="hkx-note">'+N[k]+'</div>';}).join('');
   if(cfg.split==='smart'){var r=recovery();if(Math.max.apply(null,GROUPS.slice(0,7).map(function(g){return r[g].pct;}))<50)h+='<div class="hkx-note">Most muscles are still recovering. A rest day would do more for you today.</div>';}
   h+=sprintCard()+stepCard();
@@ -624,6 +645,7 @@ function setup(){
     '<div class="hkx-3"><label class="hkx-lab">Bar (kg)<input class="hkx-in" inputmode="decimal" value="'+g.bar+'" onchange="HKTrain.gymField(\'bar\',this.value)"></label><label class="hkx-lab">Dumbbell steps<input class="hkx-in" inputmode="decimal" value="'+g.dbStep+'" onchange="HKTrain.gymField(\'dbStep\',this.value)"></label></div>'+
     '<label class="hkx-lab">Plates (kg)<input class="hkx-in" value="'+g.plates.join(', ')+'" onchange="HKTrain.gymField(\'plates\',this.value)"></label>'+
     (cfg.gyms.length>1?'<button type="button" class="hkx-link" onclick="HKTrain.dropGym()">Remove this gym</button>':'')+
+    '<h4>Abs</h4><p class="hkx-s">Goes on the end of a session two or three times a week, never two days in a row.</p><div class="hkx-chips"><button type="button" aria-pressed="'+!!cfg.abs+'" onclick="HKTrain.set(\'abs\','+!cfg.abs+')">Add abs when they’re due</button></div>'+
     '<h4>Supersets</h4><div class="hkx-chips"><button type="button" aria-pressed="'+cfg.autoPair+'" onclick="HKTrain.set(\'autoPair\','+!cfg.autoPair+')">Pair small exercises to save time</button></div>'+
     '<h4>Your own</h4><button type="button" class="hkx-opt" onclick="HKTrain.importer()"><b>Paste a routine</b><small>From a reel, a coach or your notes</small></button><button type="button" class="hkx-opt" onclick="HKTrain.custom()"><b>Add an exercise</b><small>'+(cfg.custom.length?cfg.custom.length+' added so far':'With your own video link if you like')+'</small></button>');
   document.querySelector('#hkx-overlay .sheet').scrollTop=top;
@@ -687,6 +709,7 @@ var HKTrain=window.HKTrain={
     sheet(ex.name,'<p>'+esc(p.why)+'</p>'+(p.weight?'<p><b>Today:</b> '+p.weight+'kg for '+p.reps.join(', ')+'.'+(pl?'<br>'+pl+'.':'')+'</p>':'')+'<button type="button" class="hkx-link" onclick="showRatingRule()">How progression works</button>');
   },
   edit:function(ei,i){var s=setOf(ei,i);s.w=$('w-'+ei+'-'+i).value;s.r=$('r-'+ei+'-'+i).value;$('pl-'+ei).textContent=plates(parseFloat(s.w)||0,_activeSession.exercises[ei].name);saveDraft();},
+  abs:function(){var o=absPick(absInfo().name);if(!o){toast('No ab exercise suits this gym');return;}addExerciseToday(_activeSessionName,o,'core');rerenderSessionExercises();toast(o.name+' added for today');},
   light:function(ei){
     var ex=_activeSession.exercises[ei], a=live.ex[ex.name].sets, todo=a.filter(function(x){return !x.done;}), from=parseFloat((todo[0]||a[a.length-1]).w)||0;
     if(!from){toast('Add the weight first');return;} var up=stepUp(ex,from);
